@@ -80,6 +80,37 @@ describe("custom library persistence", () => {
     expect(library.packs.map((pack) => pack.name)).toEqual(["First", "Second"]);
   });
 
+  it("rejects invalid pack edits before changing either the draft or saved library", () => {
+    mount();
+    createNamed("Keep the valid pack");
+    const before = window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY);
+    const pack = library.packs[0];
+    expect(() =>
+      library.updatePack({ ...pack, name: "x".repeat(81) }),
+    ).toThrow();
+    expect(library.packs[0]).toEqual(pack);
+    expect(library.saveState).toBe("saved");
+    expect(window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY)).toBe(before);
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(false);
+  });
+
+  it("saves a sanitized snapshot that later caller mutations cannot alter", () => {
+    mount();
+    createNamed("Original");
+    const edited = {
+      ...library.packs[0],
+      name: "Accepted edit",
+      extra: "ignored",
+    };
+    act(() => library.updatePack(edited));
+    edited.name = "Mutated by caller";
+    expect(library.packs[0].name).toBe("Accepted edit");
+    expect(Object.keys(library.packs[0])).not.toContain("extra");
+    expect(savedNames()).toEqual(["Accepted edit"]);
+  });
+
   it("retains a quota-failed draft, blocks unload, and retries saving", () => {
     mount();
     const write = vi

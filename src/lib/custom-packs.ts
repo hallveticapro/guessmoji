@@ -107,7 +107,7 @@ function parsePack(value: unknown): CustomPack {
   const row = object(value, "Pack");
   if (!Array.isArray(row.cards) || row.cards.length > MAX_CARDS)
     throw new Error(`A pack must contain at most ${MAX_CARDS} cards.`);
-  const cards = row.cards.map(parseCard);
+  const cards = Array.from(row.cards, parseCard);
   if (new Set(cards.map((card) => card.id)).size !== cards.length)
     throw new Error("Card IDs must be unique within a pack.");
   return {
@@ -167,37 +167,45 @@ export function readPackLibrary(raw: string | null): CustomPack[] {
   const row = object(parseJson(raw, MAX_LIBRARY_BYTES), "Saved library");
   if (row.version !== VERSION)
     throw new Error("The saved library uses an unsupported version.");
-  if (!Array.isArray(row.packs) || row.packs.length > MAX_PACKS)
+  return parseLibraryPacks(row.packs);
+}
+
+function parseLibraryPacks(value: unknown): CustomPack[] {
+  if (!Array.isArray(value) || value.length > MAX_PACKS)
     throw new Error(`A library must contain at most ${MAX_PACKS} packs.`);
-  const packs = row.packs.map(parsePack);
+  const packs = Array.from(value, parsePack);
   if (new Set(packs.map((pack) => pack.id)).size !== packs.length)
     throw new Error("Saved pack IDs must be unique.");
   return packs;
 }
 
 export function serializePackLibrary(packs: CustomPack[]): string {
-  if (packs.length > MAX_PACKS)
-    throw new Error(`You can save up to ${MAX_PACKS} packs.`);
-  // Parsing also whitelists fields and verifies the entire library before writing.
-  return JSON.stringify({
-    version: VERSION,
-    packs: readPackLibrary(JSON.stringify({ version: VERSION, packs })),
-  });
+  return preparePackLibrary(packs).serialized;
 }
 
-export function isEmojiClue(value: string): boolean {
-  const parts = [
-    ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
-      value.trim(),
-    ),
-  ];
-  return (
-    parts.length > 0 &&
-    parts.every(({ segment }) => {
-      if (/^\s+$/u.test(segment)) return true;
-      if (/^[#*0-9]\uFE0F?\u20E3$/u.test(segment)) return true;
-      if (/^🏴[\u{E0020}-\u{E007E}]+\u{E007F}$/u.test(segment)) return true;
-      return (
+export function preparePackLibrary(packs: CustomPack[]): {
+  packs: CustomPack[];
+  serialized: string;
+} {
+  const safePacks = parseLibraryPacks(packs);
+  const serialized = JSON.stringify({ version: VERSION, packs: safePacks });
+  if (new TextEncoder().encode(serialized).byteLength > MAX_LIBRARY_BYTES)
+    throw new Error("The saved library is too large.");
+  return { packs: safePacks, serialized };
+}
+
+const clueSegmenter = new Intl.Segmenter(undefined, {
+  granularity: "grapheme",
+});
+
+function countClueEmoji(value: string): number | null {
+  let count = 0;
+  for (const { segment } of clueSegmenter.segment(value.trim())) {
+    if (/^\s+$/u.test(segment)) continue;
+    if (
+      !/^[#*0-9]\uFE0F?\u20E3$/u.test(segment) &&
+      !/^🏴[\u{E0020}-\u{E007E}]+\u{E007F}$/u.test(segment) &&
+      !(
         /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0F\u200D]+$/u.test(
           segment,
         ) &&
@@ -205,9 +213,16 @@ export function isEmojiClue(value: string): boolean {
           segment,
         ) &&
         !/^\p{Emoji_Modifier}+$/u.test(segment)
-      );
-    })
-  );
+      )
+    )
+      return null;
+    count += 1;
+  }
+  return count || null;
+}
+
+export function isEmojiClue(value: string): boolean {
+  return countClueEmoji(value) !== null;
 }
 
 export function getPackProblems(pack: CustomPack): string[] {
@@ -216,19 +231,13 @@ export function getPackProblems(pack: CustomPack): string[] {
   if (pack.cards.length === 0) problems.push("Add at least one card to play.");
   pack.cards.forEach((card, index) => {
     if (!card.answer.trim()) problems.push(`Card ${index + 1}: add an answer.`);
-    if (!isEmojiClue(card.emojis))
+    const count = countClueEmoji(card.emojis);
+    if (count === null)
       problems.push(`Card ${index + 1}: add a clue using only emoji.`);
-    else {
-      const count = [
-        ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
-          card.emojis.trim(),
-        ),
-      ].filter(({ segment }) => !/^\s+$/u.test(segment)).length;
-      if (count > MAX_CLUE_EMOJI)
-        problems.push(
-          `Card ${index + 1}: use at most ${MAX_CLUE_EMOJI} emoji so the clue fits the screen.`,
-        );
-    }
+    else if (count > MAX_CLUE_EMOJI)
+      problems.push(
+        `Card ${index + 1}: use at most ${MAX_CLUE_EMOJI} emoji so the clue fits the screen.`,
+      );
   });
   return problems;
 }

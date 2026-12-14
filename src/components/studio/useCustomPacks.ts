@@ -8,7 +8,7 @@ import {
   createEmptyPack,
   importPack as parseImport,
   readPackLibrary,
-  serializePackLibrary,
+  preparePackLibrary,
 } from "@/lib/custom-packs";
 
 type SaveState = "saved" | "unsaved" | "unavailable" | "conflict";
@@ -91,7 +91,7 @@ export function useCustomPacks() {
   }, [publish]);
 
   const persist = useCallback(
-    (packs: CustomPack[]) => {
+    (packs: CustomPack[], serialized: string) => {
       try {
         if (blocked.current || expectedRaw.current === undefined) {
           publish({
@@ -114,7 +114,6 @@ export function useCustomPacks() {
           });
           return;
         }
-        const serialized = serializePackLibrary(packs);
         window.localStorage.setItem(CUSTOM_PACKS_STORAGE_KEY, serialized);
         expectedRaw.current = serialized;
         dirty.current = false;
@@ -133,11 +132,10 @@ export function useCustomPacks() {
 
   const edit = useCallback(
     (packs: CustomPack[]) => {
-      // Validate before accepting an edit; never retain a structure that cannot be exported.
-      const safePacks = readPackLibrary(serializePackLibrary(packs));
+      const prepared = preparePackLibrary(packs);
       dirty.current = true;
-      publish({ ...current.current, packs: safePacks });
-      persist(safePacks);
+      publish({ ...current.current, packs: prepared.packs });
+      persist(prepared.packs, prepared.serialized);
     },
     [persist, publish],
   );
@@ -268,7 +266,8 @@ export function useCustomPacks() {
         return;
       }
     }
-    persist(current.current.packs);
+    const prepared = preparePackLibrary(current.current.packs);
+    persist(prepared.packs, prepared.serialized);
   }, [persist, publish, reload]);
 
   return {

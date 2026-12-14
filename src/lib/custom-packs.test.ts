@@ -12,6 +12,7 @@ import {
   MAX_IMPORT_BYTES,
   MAX_PACKS,
   packToGame,
+  preparePackLibrary,
   readPackLibrary,
   serializePackLibrary,
 } from "./custom-packs";
@@ -35,6 +36,37 @@ function example(): CustomPack {
 }
 
 describe("custom pack files", () => {
+  it("prepares an independent, whitelisted snapshot with exactly the saved content", () => {
+    const pack = example();
+    const prepared = preparePackLibrary([
+      { ...pack, extra: "ignored" } as CustomPack,
+    ]);
+    expect(readPackLibrary(prepared.serialized)).toEqual(prepared.packs);
+    expect(prepared.packs).toEqual([pack]);
+    pack.name = "Changed after preparation";
+    pack.cards[0].answer = "Changed after preparation";
+    expect(prepared.packs[0].name).toBe("Weekend");
+    expect(prepared.packs[0].cards[0].answer).toBe("Camping");
+    expect(Object.keys(prepared.packs[0])).not.toContain("extra");
+  });
+
+  it("rejects invalid edits and duplicate identities before serialization", () => {
+    const pack = example();
+    expect(() => serializePackLibrary([pack, pack])).toThrow(/unique/);
+    expect(() =>
+      serializePackLibrary([
+        { ...pack, cards: [pack.cards[0], pack.cards[0]] },
+      ]),
+    ).toThrow(/unique/);
+    expect(() =>
+      serializePackLibrary([{ ...pack, name: "a".repeat(81) }]),
+    ).toThrow(/Pack name/);
+    expect(() => serializePackLibrary(new Array<CustomPack>(1))).toThrow();
+    expect(() =>
+      serializePackLibrary([{ ...pack, cards: new Array(1) }]),
+    ).toThrow();
+  });
+
   it("creates unique IDs when randomUUID is unavailable on HTTP", () => {
     const original = Object.getOwnPropertyDescriptor(crypto, "randomUUID");
     Object.defineProperty(crypto, "randomUUID", {
@@ -196,6 +228,19 @@ describe("custom game validation", () => {
     expect(importPack(exportPack(pack)).cards[0].emojis).toBe(
       pack.cards[0].emojis,
     );
+  });
+  it("counts joined emoji, flags, keycaps, modifiers and whitespace consistently", () => {
+    const pack = example();
+    pack.cards[0].emojis = " 👨‍👩‍👧‍👦\t🇺🇸 1️⃣ 👍🏽 🏕️ 🌙 🎉 🎈 ";
+    expect(getPackProblems(pack)).toEqual([]);
+    pack.cards[0].emojis += "\n🚀";
+    expect(getPackProblems(pack)).toEqual([
+      "Card 1: use at most 8 emoji so the clue fits the screen.",
+    ]);
+    pack.cards[0].emojis += " words";
+    expect(getPackProblems(pack)).toEqual([
+      "Card 1: add a clue using only emoji.",
+    ]);
   });
   it.each([
     "🎉",
