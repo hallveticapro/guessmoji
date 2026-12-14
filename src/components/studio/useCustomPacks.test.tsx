@@ -61,14 +61,29 @@ describe("custom library persistence", () => {
 
   function queuedLocks() {
     const requests: { run: () => void; reject: (error: Error) => void }[] = [];
+    let held = false;
     vi.stubGlobal("navigator", {
       locks: {
-        request: (_name: string, callback: () => void) =>
+        request: (
+          key: string,
+          options: LockOptions,
+          callback: (lock: object | null) => Promise<void> | undefined,
+        ) =>
           new Promise<void>((resolve, reject) => {
+            expect(key).toBe(CUSTOM_PACKS_STORAGE_KEY);
+            expect(options).toMatchObject({ ifAvailable: true });
             requests.push({
               run: () => {
-                callback();
-                resolve();
+                if (held) {
+                  callback(null);
+                  resolve();
+                  return;
+                }
+                held = true;
+                void Promise.resolve(callback({})).then(() => {
+                  held = false;
+                  resolve();
+                });
               },
               reject,
             });
@@ -76,7 +91,9 @@ describe("custom library persistence", () => {
       },
     });
     return {
-      async release() {
+      held: () => held,
+      queued: () => requests.length,
+      async grant() {
         const request = requests.shift();
         expect(request).toBeDefined();
         await act(async () => request!.run());
@@ -104,15 +121,13 @@ describe("custom library persistence", () => {
     const unload = new Event("beforeunload", { cancelable: true });
     window.dispatchEvent(unload);
     expect(unload.defaultPrevented).toBe(true);
-    await locks.release();
-    await locks.release();
-    expect(savedNames()).toEqual([]);
+    expect(locks.queued()).toBe(1);
     expect(library.packs[0]).toMatchObject({
       id,
       name: "Latest title",
       description: "Latest description",
     });
-    await locks.release();
+    await locks.grant();
     expect(library.saveState).toBe("saved");
     expect(
       readPackLibrary(window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY))[0],
@@ -151,11 +166,22 @@ describe("custom library persistence", () => {
       act(() =>
         other.updatePack({ ...other.packs[0], name: "Second tab edit" }),
       );
-      await locks.release();
-      await locks.release();
+      await locks.grant();
+      await locks.grant();
       expect(savedNames()).toEqual(["First tab edit"]);
       expect(other.packs[0].name).toBe("Second tab edit");
+      expect(other.saveState).toBe("busy");
+      expect(locks.held()).toBe(true);
+      act(() => other.updatePack({ ...other.packs[0], name: "Kept editing" }));
+      expect(locks.queued()).toBe(0);
+      expect(savedNames()).toEqual(["First tab edit"]);
+      await act(async () => root.unmount());
+      expect(locks.held()).toBe(false);
+      act(() => other.retrySave());
+      await locks.grant();
+      expect(other.packs[0].name).toBe("Kept editing");
       expect(other.saveState).toBe("conflict");
+      expect(savedNames()).toEqual(["First tab edit"]);
       expect(library.packs[0].name).toBe("First tab edit");
       expect(library.saveState).toBe("saved");
     } finally {
@@ -170,8 +196,8 @@ describe("custom library persistence", () => {
     mount();
     createNamed("Discarded pending draft");
     act(() => library.reload());
-    await locks.release();
-    await locks.release();
+    await locks.grant();
+    expect(locks.held()).toBe(false);
     expect(library.packs).toEqual([]);
     expect(library.saveState).toBe("saved");
     expect(savedNames()).toEqual([]);
@@ -191,12 +217,10 @@ describe("custom library persistence", () => {
     act(() =>
       library.updatePack({ ...library.packs[0], name: "Changed after return" }),
     );
-    await locks.release();
-    await locks.release();
-    await locks.release();
+    await locks.grant();
     expect(library.packs[0].name).toBe("Changed after return");
     expect(savedNames()).toEqual([]);
-    await locks.release();
+    await locks.grant();
     expect(savedNames()).toEqual(["Changed after return"]);
     expect(library.saveState).toBe("saved");
   });
@@ -205,16 +229,87 @@ describe("custom library persistence", () => {
     const locks = queuedLocks();
     mount();
     createNamed("Recoverable draft");
-    await locks.fail();
     expect(library.saveState).toBe("saving");
     await locks.fail();
     expect(library.saveState).toBe("unsaved");
     expect(library.packs[0].name).toBe("Recoverable draft");
     expect(savedNames()).toEqual([]);
     act(() => library.retrySave());
-    await locks.release();
+    await locks.grant();
     expect(savedNames()).toEqual(["Recoverable draft"]);
     expect(library.saveState).toBe("saved");
+  });
+
+  it("cancels a pending write on a cross-tab event even if the storage cache is stale", async () => {
+    const locks = queuedLocks();
+    mount();
+    createNamed("Draft");
+    const remote = serializePackLibrary([
+      { ...createEmptyPack(), name: "Other tab" },
+    ]);
+    act(() =>
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: CUSTOM_PACKS_STORAGE_KEY,
+          newValue: remote,
+        }),
+      ),
+    );
+    await locks.grant();
+    expect(library.saveState).toBe("conflict");
+    expect(library.packs[0].name).toBe("Draft");
+    expect(savedNames()).toEqual([]);
+    act(() =>
+      library.updatePack({ ...library.packs[0], name: "Local revision" }),
+    );
+    act(() => library.retrySave());
+    expect(locks.queued()).toBe(0);
+    expect(library.saveState).toBe("conflict");
+    expect(savedNames()).toEqual([]);
+  });
+
+  it("preserves a successfully authored version if a late peer event replaces it", () => {
+    mount();
+    createNamed("First tab");
+    const remote = serializePackLibrary([
+      { ...createEmptyPack(), name: "Other tab" },
+    ]);
+    window.localStorage.setItem(CUSTOM_PACKS_STORAGE_KEY, remote);
+    act(() =>
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: CUSTOM_PACKS_STORAGE_KEY,
+          newValue: remote,
+        }),
+      ),
+    );
+    expect(library.saveState).toBe("conflict");
+    expect(importedName(exportPack(library.packs[0]))).toBe("First tab");
+    expect(savedNames()).toEqual(["Other tab"]);
+  });
+
+  it("releases the writer for a cached page and reads the current library on return", async () => {
+    const locks = queuedLocks();
+    mount();
+    createNamed("First tab");
+    await locks.grant();
+    expect(locks.held()).toBe(true);
+    await act(async () => {
+      window.dispatchEvent(
+        new PageTransitionEvent("pagehide", { persisted: true }),
+      );
+    });
+    expect(locks.held()).toBe(false);
+    window.localStorage.setItem(
+      CUSTOM_PACKS_STORAGE_KEY,
+      serializePackLibrary([{ ...createEmptyPack(), name: "Current" }]),
+    );
+    act(() =>
+      window.dispatchEvent(
+        new PageTransitionEvent("pageshow", { persisted: true }),
+      ),
+    );
+    expect(library.packs[0].name).toBe("Current");
   });
 
   it("saves consecutive edits across pack switches synchronously", () => {

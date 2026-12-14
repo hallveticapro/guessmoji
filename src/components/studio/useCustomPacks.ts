@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { createLibraryWriter } from "./library-writer";
 import type { CustomPack } from "@/types/custom-pack";
 import {
   CUSTOM_PACKS_STORAGE_KEY,
@@ -11,7 +12,8 @@ import {
   preparePackLibrary,
 } from "@/lib/custom-packs";
 
-type SaveState = "saved" | "saving" | "unsaved" | "unavailable" | "conflict";
+type SaveState =
+  "saved" | "saving" | "busy" | "unsaved" | "unavailable" | "conflict";
 type LibraryState = {
   packs: CustomPack[];
   ready: boolean;
@@ -56,7 +58,8 @@ export function useCustomPacks() {
   const expectedRaw = useRef<string | null | undefined>(undefined);
   const dirty = useRef(false);
   const blocked = useRef(false);
-  const saveRevision = useRef(0);
+  const [writer] = useState(createLibraryWriter);
+  const authored = useRef(false);
 
   const publish = useCallback((next: LibraryState) => {
     current.current = next;
@@ -73,13 +76,14 @@ export function useCustomPacks() {
   }, []);
 
   const reload = useCallback(() => {
-    saveRevision.current += 1;
+    writer.cancel();
     try {
       const raw = window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY);
       const packs = readPackLibrary(raw);
       expectedRaw.current = raw;
       blocked.current = false;
       dirty.current = false;
+      authored.current = false;
       publish({ packs, ready: true, saveState: "saved", error: null });
     } catch (error) {
       blocked.current = true;
@@ -90,13 +94,34 @@ export function useCustomPacks() {
         error: `Could not load your library: ${message(error)} Your existing browser data has been preserved.`,
       });
     }
-  }, [publish]);
+  }, [publish, writer]);
+
+  const conflict = useCallback(() => {
+    writer.cancel();
+    dirty.current = true;
+    publish({
+      ...current.current,
+      saveState: "conflict",
+      error:
+        "This tab kept your draft. Export it before reloading the library saved in the other tab.",
+    });
+  }, [publish, writer]);
 
   const persist = useCallback(
     (packs: CustomPack[], serialized: string) => {
-      const revision = ++saveRevision.current;
+      if (current.current.saveState === "conflict") return;
+      if (blocked.current || expectedRaw.current === undefined) {
+        publish({
+          ...current.current,
+          packs,
+          saveState: "unavailable",
+          error:
+            "Saving is unavailable until the existing library can be loaded. Export your drafts to keep a copy.",
+        });
+        return;
+      }
       const failed = (error: unknown) => {
-        if (revision !== saveRevision.current) return;
+        writer.cancel();
         publish({
           ...current.current,
           packs,
@@ -104,55 +129,39 @@ export function useCustomPacks() {
           error: `Your changes are in this tab but could not be saved: ${message(error)} Export a copy or retry saving.`,
         });
       };
-      const write = () => {
-        if (revision !== saveRevision.current) return;
-        try {
-          if (blocked.current || expectedRaw.current === undefined) {
-            publish({
-              ...current.current,
-              packs,
-              saveState: "unavailable",
-              error:
-                "Saving is unavailable until the existing library can be loaded. Export your drafts to keep a copy.",
-            });
-            return;
-          }
-          const raw = window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY);
-          if (raw !== expectedRaw.current) {
-            publish({
-              ...current.current,
-              packs,
-              saveState: "conflict",
-              error:
-                "Your library changed in another tab. Export your drafts before reloading the saved library.",
-            });
-            return;
-          }
-          window.localStorage.setItem(CUSTOM_PACKS_STORAGE_KEY, serialized);
-          expectedRaw.current = serialized;
-          dirty.current = false;
-          publish({ packs, ready: true, saveState: "saved", error: null });
-        } catch (error) {
-          failed(error);
-        }
-      };
-      try {
-        if (navigator.locks?.request) {
+      writer.submit({
+        waiting: () =>
           publish({
             ...current.current,
             packs,
             saveState: "saving",
             error: null,
-          });
-          void navigator.locks
-            .request(CUSTOM_PACKS_STORAGE_KEY, write)
-            .catch(failed);
-        } else write();
-      } catch (error) {
-        failed(error);
-      }
+          }),
+        busy: () =>
+          publish({
+            ...current.current,
+            packs,
+            saveState: "busy",
+            error:
+              "To save here, leave My Packs in the other tab and retry. You can export this draft at any time.",
+          }),
+        failed,
+        write: () => {
+          try {
+            const raw = window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY);
+            if (raw !== expectedRaw.current) return conflict();
+            window.localStorage.setItem(CUSTOM_PACKS_STORAGE_KEY, serialized);
+            expectedRaw.current = serialized;
+            dirty.current = false;
+            authored.current = true;
+            publish({ packs, ready: true, saveState: "saved", error: null });
+          } catch (error) {
+            failed(error);
+          }
+        },
+      });
     },
-    [publish],
+    [conflict, publish, writer],
   );
 
   const edit = useCallback(
@@ -160,7 +169,8 @@ export function useCustomPacks() {
       const prepared = preparePackLibrary(packs);
       dirty.current = true;
       publish({ ...current.current, packs: prepared.packs });
-      persist(prepared.packs, prepared.serialized);
+      if (current.current.saveState !== "busy")
+        persist(prepared.packs, prepared.serialized);
     },
     [persist, publish],
   );
@@ -187,24 +197,29 @@ export function useCustomPacks() {
       if (event.key !== CUSTOM_PACKS_STORAGE_KEY && event.key !== null) return;
       if (event.storageArea && event.storageArea !== window.localStorage)
         return;
-      if (dirty.current) {
-        if (event.newValue !== expectedRaw.current || event.key === null) {
-          publish({
-            ...current.current,
-            saveState: "conflict",
-            error:
-              "Your library changed in another tab. Your unsaved drafts are still here; export them before reloading.",
-          });
-        }
-      } else reload();
+      if (event.key !== null && event.newValue === expectedRaw.current) return;
+      if (dirty.current || authored.current) conflict();
+      else reload();
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return;
+      if (!dirty.current) reload();
+      else if (current.current.saveState === "saving") {
+        const prepared = preparePackLibrary(current.current.packs);
+        persist(prepared.packs, prepared.serialized);
+      }
     };
     window.addEventListener("storage", onStorage);
+    window.addEventListener("pagehide", writer.cancel);
+    window.addEventListener("pageshow", onPageShow);
     return () => {
-      saveRevision.current += 1;
+      writer.cancel();
       window.clearTimeout(timer);
       window.removeEventListener("storage", onStorage);
+      window.removeEventListener("pagehide", writer.cancel);
+      window.removeEventListener("pageshow", onPageShow);
     };
-  }, [persist, publish, reload]);
+  }, [conflict, persist, publish, reload, writer]);
 
   const createPack = useCallback((): CustomPack | null => {
     if (!current.current.ready) return null;

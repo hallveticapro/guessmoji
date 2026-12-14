@@ -135,9 +135,11 @@ export function PackStudio() {
                   <Icon name="warning" size={17} />
                   {library.saveState === "conflict"
                     ? "Another tab changed your library"
-                    : library.saveState === "unavailable"
-                      ? "Browser saving is unavailable"
-                      : "Changes are not saved yet"}
+                    : library.saveState === "busy"
+                      ? "Another tab is editing your library"
+                      : library.saveState === "unavailable"
+                        ? "Browser saving is unavailable"
+                        : "Changes are not saved yet"}
                 </p>
                 <div className="mt-2 text-sm leading-6 text-[#445d70]">
                   <p>
