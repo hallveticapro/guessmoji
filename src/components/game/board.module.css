@@ -59,7 +59,7 @@
   overflow: auto; overscroll-behavior: contain; scrollbar-color: #89c7bc transparent;
   animation: deal .22s ease-out;
 }
-@keyframes deal { from { opacity: .45; transform: translateY(5px) scale(.992); } }
+@keyframes deal { from { transform: translateY(6px) scale(.985); } }
 .cardBody {
   display: flex; flex-direction: column; align-items: center;
   width: 100%; padding: clamp(16px, 4dvh, 60px) clamp(12px, 4.2vw, 70px);
@@ -76,7 +76,7 @@
 .card[data-face="answer"] .clue { --clue-max: min(14dvh, 134px); }
 .details { width: 100%; overflow-wrap: anywhere; }
 .hint, .answer { animation: reveal .2s ease-out; margin-inline: auto; }
-@keyframes reveal { from { opacity: 0; transform: translateY(8px); } }
+@keyframes reveal { from { transform: translateY(9px) scale(.98); } }
 .hint {
   display: flex; width: fit-content; max-width: 960px; align-items: center;
   gap: 12px; margin-top: clamp(20px, 4dvh, 52px);

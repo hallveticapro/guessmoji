@@ -444,10 +444,10 @@ describe("GameBoard", () => {
       await flushFakeEffects();
       await advance(1420);
       expect(readDisplayedTimer(container)).toBe("4s");
-      await click("Pause timer");
+      await click("Pause timer, 4s");
       await advance(6000);
       expect(readDisplayedTimer(container)).toBe("4s");
-      await click("Resume timer");
+      await click("Resume timer, 4s");
       await advance(579);
       expect(readDisplayedTimer(container)).toBe("4s");
       await click("Open game settings");
@@ -460,7 +460,7 @@ describe("GameBoard", () => {
       expect(readDisplayedTimer(container)).toBe("0s");
       expect(container.textContent).toContain("Time’s up!");
       expect(container.textContent).not.toContain("Source answer");
-      await click("Restart timer");
+      await click("Restart timer, 0s");
       expect(readDisplayedTimer(container)).toBe("5s");
       await advance(1000);
       await click("Reveal");

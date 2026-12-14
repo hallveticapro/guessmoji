@@ -150,7 +150,7 @@ export function InfoModal() {
                 </div>
               </section>
 
-              <footer className="border-t-2 border-[#d5e4df] pt-4 text-center text-sm leading-6 text-[#5a6d75]">
+              <div className="border-t-2 border-[#d5e4df] pt-4 text-center text-sm leading-6 text-[#5a6d75]">
                 <p>
                   Guessmoji is an unofficial fan-made game and is not affiliated
                   with featured brands.
@@ -158,7 +158,7 @@ export function InfoModal() {
                 <p className="mt-2">Made for educators with love by Andrew Hall</p>
                 <p className="mt-2">Emoji artwork by <a className="underline" href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener noreferrer">Twemoji</a>, licensed under <a className="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
                 <p className="mt-2">© 2026 Guessmoji</p>
-              </footer>
+              </div>
             </div>
         </Dialog>
       )}

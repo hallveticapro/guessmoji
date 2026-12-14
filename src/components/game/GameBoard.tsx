@@ -300,11 +300,13 @@ export function GameBoard({
     ? (categories.find((item) => item.id === currentPuzzle.categoryId)?.name ??
       category.name)
     : "";
-  const timerAction = !timeRemaining
-    ? "Restart timer"
-    : paused
-      ? "Resume timer"
-      : "Pause timer";
+  const timerAction = revealed
+    ? "Timer stopped"
+    : !timeRemaining
+      ? "Restart timer"
+      : paused
+        ? "Resume timer"
+        : "Pause timer";
   const fullscreenAction = screen.isFullscreen
     ? "Exit Fullscreen"
     : "Fullscreen";
@@ -340,7 +342,7 @@ export function GameBoard({
                 className={styles.timer}
                 disabled={revealed}
                 title={timerAction}
-                aria-label={revealed ? "Timer stopped" : timerAction}
+                aria-label={`${timerAction}, ${timeRemaining}s`}
                 data-urgent={timeRemaining <= 3 && !paused}
                 onClick={timer.toggleTimer}
               >

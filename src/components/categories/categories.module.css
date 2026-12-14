@@ -250,7 +250,7 @@
   font-weight: 800;
   white-space: nowrap;
 }
-.card h3 {
+.card h2 {
   margin: 14px 0 8px;
   font-size: 22px;
   line-height: 1.16;
@@ -310,7 +310,7 @@
 .emptyArt {
   font-size: 55px;
 }
-.empty h3 {
+.empty h2 {
   font-size: 27px;
   margin: 15px 0 8px;
 }
@@ -468,7 +468,7 @@
     font-size: 35px;
     border-radius: 16px;
   }
-  .card h3 {
+  .card h2 {
     font-size: 21px;
   }
   .cardDescription {
@@ -502,7 +502,7 @@
     height: 56px;
     font-size: 35px;
   }
-  .card h3 {
+  .card h2 {
     grid-column: 2;
     grid-row: 1;
     margin: 0 0 6px;

@@ -81,7 +81,7 @@ function search(value: string) {
 }
 
 function visibleCategories() {
-  return [...container.querySelectorAll("#category-results h3")].map(
+  return [...container.querySelectorAll("#category-results h2")].map(
     (item) => item.textContent,
   );
 }

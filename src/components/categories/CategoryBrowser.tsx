@@ -156,7 +156,7 @@ export function CategoryBrowser({
                     {category.puzzleCount} clues
                   </span>
                 </div>
-                <h3>{category.name}</h3>
+                <h2>{category.name}</h2>
                 <p className={styles.cardDescription}>{category.description}</p>
                 <div className={styles.cardMeta}>
                   <span>{category.difficultyLabel}</span>
@@ -175,7 +175,7 @@ export function CategoryBrowser({
               <span className={styles.emptyArt} aria-hidden="true">
                 <Emoji value="🔎" />
               </span>
-              <h3>No categories found</h3>
+              <h2>No categories found</h2>
               <p>Try a different word or explore another topic.</p>
               <button type="button" onClick={clearFilters}>
                 Show all categories <Icon name="arrow-right" size={18} />
