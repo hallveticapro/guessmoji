@@ -1,34 +1,19 @@
 import { describe, expect, it } from "vitest";
-import {
-  getMaxEmojiFontSize,
-  MAX_EMOJI_FONT_SIZE,
-  supportsResizeObserver,
-} from "./emoji-fit";
+import { clueFontWidth, clueGlyphs } from "./emoji-fit";
+import { puzzles } from "@/data/puzzles";
 
-describe("supportsResizeObserver", () => {
-  it("returns false when no window-like object is available", () => {
-    expect(supportsResizeObserver(undefined)).toBe(false);
+describe("single-line clue fitting", () => {
+  it("keeps joined emoji, flags and keycaps intact", () => {
+    expect(clueGlyphs("  👩🏽‍🚀  🇺🇸 3️⃣\n🌊 ")).toEqual(["👩🏽‍🚀", "🇺🇸", "3️⃣", "🌊"]);
   });
 
-  it("returns false when ResizeObserver is missing", () => {
-    expect(supportsResizeObserver({})).toBe(false);
-  });
-
-  it("returns true when ResizeObserver is available", () => {
-    expect(
-      supportsResizeObserver({
-        ResizeObserver: class ResizeObserver {},
-      }),
-    ).toBe(true);
-  });
-});
-
-describe("getMaxEmojiFontSize", () => {
-  it("uses conservative font sizes for narrow containers", () => {
-    expect(getMaxEmojiFontSize(360)).toBe(72);
-  });
-
-  it("uses the maximum font size for wide containers", () => {
-    expect(getMaxEmojiFontSize(1200)).toBe(MAX_EMOJI_FONT_SIZE);
+  it("allows room for all symbols and gaps in every built-in clue", () => {
+    const lengths = new Set(puzzles.map(({ emojis }) => clueGlyphs(emojis).length));
+    for (const count of [...lengths, 1, 8]) {
+      expect(count).toBeGreaterThan(0);
+      const glyph = clueFontWidth(count);
+      expect(glyph * count + (count - 1) * glyph * .14).toBeLessThanOrEqual(97);
+      expect(glyph).toBeGreaterThan(7);
+    }
   });
 });

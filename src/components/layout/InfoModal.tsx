@@ -1,8 +1,10 @@
 "use client";
 
 import Image from "next/image";
+import { Icon } from "@/components/ui/Icon";
 import type { ReactNode } from "react";
-import { useEffect, useId, useRef, useState } from "react";
+import { useId, useState } from "react";
+import { Dialog } from "@/components/ui/Dialog";
 
 type SocialLink = {
   name: string;
@@ -42,104 +44,34 @@ export function InfoModal() {
   const [isOpen, setIsOpen] = useState(false);
   const titleId = useId();
   const descriptionId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    if (!isOpen) {
-      return;
-    }
-
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-
-    document.body.style.overflow = "hidden";
-    closeButtonRef.current?.focus();
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        setIsOpen(false);
-        return;
-      }
-
-      if (event.key !== "Tab") {
-        return;
-      }
-
-      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-
-      if (!focusable || focusable.length === 0) {
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
-    };
-  }, [isOpen]);
-
   return (
     <>
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="grid size-10 place-items-center rounded-full border-2 border-[#8bc9c3] bg-[#e1f5ef] text-lg font-black text-[#17324d] shadow-[0_3px_0_#a7d7d1] transition hover:-translate-y-0.5 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#8bc9c3]"
+        className="about-button"
         aria-label="About Guessmoji"
+        title="About Guessmoji"
       >
-        i
+        <Icon name="info" size={22} />
       </button>
 
       {isOpen && (
-        <div
-          className="fixed inset-0 z-50 grid place-items-center overflow-y-auto bg-[#17324d]/60 p-4"
-          onMouseDown={(event) => {
-            if (event.currentTarget === event.target) {
-              setIsOpen(false);
-            }
-          }}
-          role="presentation"
-        >
-          <div
-            ref={dialogRef}
-            aria-describedby={descriptionId}
-            aria-labelledby={titleId}
-            aria-modal="true"
-            className="relative max-h-[calc(100dvh-2rem)] w-full max-w-2xl overflow-y-auto rounded-[1.35rem] border-2 border-[#d5e4df] bg-[#fffdf7] text-[#17324d] shadow-[0_10px_0_rgba(23,50,77,0.14)]"
-            role="dialog"
-          >
+        <Dialog labelledBy={titleId} describedBy={descriptionId} onClose={() => setIsOpen(false)}>
             <button
-              ref={closeButtonRef}
               type="button"
               onClick={() => setIsOpen(false)}
-              className="sticky top-3 z-10 float-right mr-3 mt-3 grid size-12 place-items-center rounded-full border-2 border-[#d5e4df] bg-white text-2xl font-black leading-none text-[#17324d] shadow-[0_3px_0_#d5e4df] transition hover:-translate-y-0.5 focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#8bc9c3]"
+              className="sticky top-3 z-10 float-right mr-3 -mb-14 mt-3 grid size-11 place-items-center rounded-full border border-[#c5d9d3] bg-white text-[#17324d] shadow-sm hover:bg-[#e1f5ef]"
               aria-label="Close about dialog"
             >
-              ×
+              <Icon name="close" size={22} />
             </button>
-
             <Image
               src="/assets/guessmoji-embed.png"
               alt="Guessmoji"
               width={1733}
               height={907}
-              priority
+              sizes="(max-width: 672px) 95vw, 640px"
               className="block w-full border-b-2 border-[#d5e4df] object-cover"
             />
 
@@ -158,14 +90,10 @@ export function InfoModal() {
                   id={descriptionId}
                   className="mt-3 text-base leading-7 text-[#435762]"
                 >
-                  Guessmoji is a quick emoji Pictionary game for shared screens.
-                  Pick a themed pack, show the clue, let players make their guesses,
-                  then reveal the answer with a hint, details, and a fun fact.
+                  Pick a category and show the emoji on one screen. Everyone guesses out loud. As host, you decide when to give a hint or show the answer.
                 </p>
                 <p className="mt-3 text-base leading-7 text-[#435762]">
-                  It is designed to be simple enough for quick rounds, readable from
-                  across a room, and friendly for educators, families, parties, and
-                  any group that wants a low-prep guessing game.
+                  Each round has ten clues. In My Packs you can build your own game, save it in this browser, and share a backup.
                 </p>
               </section>
 
@@ -228,11 +156,11 @@ export function InfoModal() {
                   with featured brands.
                 </p>
                 <p className="mt-2">Made for educators with love by Andrew Hall</p>
+                <p className="mt-2">Emoji artwork by <a className="underline" href="https://github.com/jdecked/twemoji" target="_blank" rel="noopener noreferrer">Twemoji</a>, licensed under <a className="underline" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer">CC BY 4.0</a>.</p>
                 <p className="mt-2">© 2026 Guessmoji</p>
               </footer>
             </div>
-          </div>
-        </div>
+        </Dialog>
       )}
     </>
   );

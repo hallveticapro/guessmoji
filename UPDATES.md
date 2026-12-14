@@ -87,3 +87,4 @@
 2026-10-10 00:59: Integrated Custom Pack Studio with current audited content and round history; verified 255 tests and production build before PR release.
 2026-12-13 19:02: Filled partial rounds safely, kept seed data out of the shuffle helper, and cut Studio autosave to one serialization per edit.
 2026-12-13 19:56: Updated Next, React and build dependencies, added response headers and prepared licensed Twemoji artwork at build time.
+2026-12-13 19:56: Added the illustrated home screen, shared navigation, local variable fonts and one-line color clues for devices without emoji fonts.
