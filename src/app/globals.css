@@ -130,3 +130,33 @@ html { font-synthesis: none; }
 .clue-symbols img { display:block; object-fit:contain; }
 
 .app-shell:has([data-game]) .site-header { display: none; }
+
+@font-face {
+  font-family: "Noto Emoji";
+  src: url("/fonts/noto-emoji.woff2") format("woff2");
+  font-display: swap;
+  font-weight: 400;
+}
+[data-emoji-fallback], .emoji-entry input:focus {
+  font-family: "Nunito", "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Noto Emoji", sans-serif;
+}
+.emoji-entry { position: relative; container-type: inline-size; display: grid; min-width: 0; margin-top: 8px; }
+.emoji-entry input { margin-top: 0; font-size: 1.45rem; line-height: 1.2; }
+.emoji-entry input::placeholder { font-size: 1rem; }
+.emoji-entry > span {
+  position: absolute;
+  inset: 2px;
+  background: white;
+  display: flex;
+  align-items: center;
+  gap: .18em;
+  padding-inline: 13px;
+  font-size: min(9cqw, 1.6rem);
+  line-height: 1.2;
+  border-radius: 10px;
+  white-space: pre;
+  overflow: hidden;
+  pointer-events: none;
+}
+.emoji-icon > span { justify-content: center; font-size: 1.6rem; }
+.emoji-entry:focus-within > span { display: none; }

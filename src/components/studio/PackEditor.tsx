@@ -5,13 +5,14 @@ import { useMemo, useRef, useState } from "react";
 import {
   createEmptyCard,
   exportPack,
-  getPackProblems,
+  getCardProblems,
   MAX_CARDS,
   MAX_CLUE_EMOJI,
   PACK_LIMITS,
 } from "@/lib/custom-packs";
 import { Icon } from "@/components/ui/Icon";
-import { Emoji } from "@/components/ui/Emoji";
+import { Emoji, EmojiText } from "@/components/ui/Emoji";
+import { clueGlyphs } from "@/lib/emoji";
 import type { CustomCard, CustomPack } from "@/types/custom-pack";
 import { PackPreview } from "./PackPreview";
 import {
@@ -63,7 +64,6 @@ const emojiChoices = [
   ["💡", "Light bulb"],
   ["🧩", "Puzzle piece"],
 ] as const;
-const segmenter = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 export function downloadPack(pack: CustomPack) {
   const blob = new Blob([exportPack(pack)], { type: "application/json" });
@@ -104,21 +104,15 @@ export function PackEditor({
   const cardIndex = card
     ? pack.cards.findIndex((item) => item.id === card.id)
     : -1;
-  const problems = useMemo(() => getPackProblems(pack), [pack]);
   const cardProblems = useMemo(
-    () =>
-      new Map(
-        pack.cards.map((item) => [
-          item.id,
-          getPackProblems({ ...pack, name: "Pack", cards: [item] }).map(
-            (problem) => problem.replace(/^Card 1: /, ""),
-          ),
-        ]),
-      ),
-    [pack],
+    () => new Map(pack.cards.map((item) => [item.id, getCardProblems(item)])),
+    [pack.cards],
   );
   const unfinished = pack.cards.filter(
     (item) => cardProblems.get(item.id)?.length,
+  );
+  const ready = Boolean(
+    pack.name.trim() && pack.cards.length && !unfinished.length,
   );
   const visibleCards = pack.cards
     .map((item, index) => ({ item, index }))
@@ -127,11 +121,10 @@ export function PackEditor({
         .toLocaleLowerCase()
         .includes(cardSearch.trim().toLocaleLowerCase()),
     );
-  const clueCount = card
-    ? [...segmenter.segment(card.emojis)].filter(({ segment }) =>
-        segment.trim(),
-      ).length
-    : 0;
+  const symbols = card ? clueGlyphs(card.emojis) : [];
+  const clueCount = symbols.length;
+  const errors = (card && cardProblems.get(card.id)) || [];
+  const invalidClue = errors.some(({ field }) => field === "emojis");
   const updateCard = (changes: Partial<CustomCard>) => {
     if (card)
       onChange({
@@ -205,7 +198,7 @@ export function PackEditor({
               <Icon name="download" size={18} />
               Export backup
             </button>
-            {saved && problems.length === 0 ? (
+            {saved && ready ? (
               <Link
                 href={`/studio/play?id=${encodeURIComponent(pack.id)}`}
                 className={primaryButtonClass}
@@ -234,15 +227,20 @@ export function PackEditor({
         <div className="mt-5 grid grid-cols-[5rem_minmax(0,1fr)] gap-3 sm:grid-cols-[6rem_minmax(0,1fr)] sm:gap-4">
           <label className="text-sm font-extrabold">
             Pack icon
-            <input
-              className={`${fieldClass} px-2 text-center text-2xl`}
-              value={pack.icon}
-              maxLength={PACK_LIMITS.icon}
-              onChange={(event) =>
-                onChange({ ...pack, icon: event.target.value })
-              }
-              placeholder="🎨"
-            />
+            <span className="emoji-entry emoji-icon">
+              <input
+                className={`${fieldClass} px-2 text-center text-2xl`}
+                value={pack.icon}
+                maxLength={PACK_LIMITS.icon}
+                onChange={(event) =>
+                  onChange({ ...pack, icon: event.target.value })
+                }
+                placeholder="🎨"
+              />
+              <span aria-hidden="true">
+                <EmojiText text={pack.icon || "🎨"} />
+              </span>
+            </span>
           </label>
           <label className="text-sm font-extrabold">
             Pack name <span className="font-normal">(required)</span>
@@ -273,9 +271,9 @@ export function PackEditor({
         </label>
         <div
           id="play-requirements"
-          className={`mt-5 rounded-2xl px-4 py-3 text-sm leading-6 ${problems.length ? "bg-[#fff6dc]" : "bg-[#def7ee]"}`}
+          className={`mt-5 rounded-2xl px-4 py-3 text-sm leading-6 ${!ready ? "bg-[#fff6dc]" : "bg-[#def7ee]"}`}
         >
-          {problems.length ? (
+          {!ready ? (
             <>
               <p className="flex items-center gap-2 font-extrabold">
                 <Icon name="edit" size={17} />
@@ -400,7 +398,8 @@ export function PackEditor({
                   className={`flex min-h-11 min-w-0 items-center gap-2 rounded-xl border px-3 py-2 text-left text-sm font-bold focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#007570] ${item.id === card.id ? "border-[#007570] bg-[#def7ee] text-[#005c58]" : "border-[#d7e5de] bg-white hover:bg-[#f3fbf7]"}`}
                 >
                   <span className="min-w-0 flex-1 truncate">
-                    {index + 1}. {item.answer.trim() || "Untitled card"}
+                    {index + 1}.{" "}
+                    <EmojiText text={item.answer.trim() || "Untitled card"} />
                   </span>
                   {Boolean(cardProblems.get(item.id)?.length) && (
                     <span
@@ -509,37 +508,40 @@ export function PackEditor({
                       }
                       placeholder="What should players guess?"
                       aria-invalid={!card.answer.trim()}
+                      aria-describedby={
+                        !card.answer.trim() ? "answer-error" : undefined
+                      }
                     />
                   </label>
                   <label className="block text-sm font-extrabold">
                     Emoji clue <span className="font-normal">(required)</span>
-                    <input
-                      ref={emojiRef}
-                      className={`${fieldClass} text-2xl`}
-                      value={card.emojis}
-                      maxLength={PACK_LIMITS.emojis}
-                      onChange={(event) =>
-                        updateCard({ emojis: event.target.value })
-                      }
-                      placeholder="Paste or choose emoji"
-                      aria-describedby="clue-help card-errors"
-                      aria-invalid={Boolean(
-                        cardProblems
-                          .get(card.id)
-                          ?.some(
-                            (problem) =>
-                              problem.includes("clue") ||
-                              problem.includes("emoji"),
-                          ),
+                    <span className="emoji-entry">
+                      <input
+                        ref={emojiRef}
+                        className={`${fieldClass} text-2xl`}
+                        value={card.emojis}
+                        maxLength={PACK_LIMITS.emojis}
+                        onChange={(event) =>
+                          updateCard({ emojis: event.target.value })
+                        }
+                        placeholder="Paste or choose emoji"
+                        aria-describedby={
+                          invalidClue ? "clue-help emojis-error" : "clue-help"
+                        }
+                        aria-invalid={invalidClue}
+                      />
+                      {!invalidClue && (
+                        <span aria-hidden="true">
+                          <EmojiText text={symbols.join("")} />
+                        </span>
                       )}
-                    />
+                    </span>
                     <span
                       id="clue-help"
                       className="mt-2 flex flex-wrap justify-between gap-2 font-normal leading-5 text-[#445d70]"
                     >
                       <span>
-                        Use 1–{MAX_CLUE_EMOJI} emoji. Give a clue, not the
-                        answer.
+                        Use 1–{MAX_CLUE_EMOJI} emoji to hint at the answer.
                       </span>
                       <span
                         className={`font-bold ${clueCount > MAX_CLUE_EMOJI ? "text-red-800" : ""}`}
@@ -574,16 +576,15 @@ export function PackEditor({
                       into the clue.
                     </p>
                   </details>
-                  <div
-                    id="card-errors"
-                    className="text-sm leading-6 text-[#92501d]"
-                  >
-                    {cardProblems.get(card.id)?.map((problem) => (
-                      <p key={problem}>
-                        {problem.charAt(0).toUpperCase() + problem.slice(1)}
-                      </p>
-                    ))}
-                  </div>
+                  {errors.map(({ field, message }) => (
+                    <p
+                      key={field}
+                      id={field + "-error"}
+                      className="text-sm leading-6 text-[#92501d]"
+                    >
+                      {message.charAt(0).toUpperCase() + message.slice(1)}
+                    </p>
+                  ))}
                   <label className="block text-sm font-extrabold">
                     Difficulty
                     <span className="relative block">

@@ -1,3 +1,4 @@
+import { clueGlyphs } from "@/lib/emoji";
 import type { CustomCard, CustomPack } from "@/types/custom-pack";
 import type { Category, Puzzle } from "@/types/puzzle";
 
@@ -194,14 +195,9 @@ export function preparePackLibrary(packs: CustomPack[]): {
   return { packs: safePacks, serialized };
 }
 
-const clueSegmenter = new Intl.Segmenter(undefined, {
-  granularity: "grapheme",
-});
-
 function countClueEmoji(value: string): number | null {
-  let count = 0;
-  for (const { segment } of clueSegmenter.segment(value.trim())) {
-    if (/^\s+$/u.test(segment)) continue;
+  const symbols = clueGlyphs(value);
+  for (const segment of symbols) {
     if (
       !/^[#*0-9]\uFE0F?\u20E3$/u.test(segment) &&
       !/^🏴[\u{E0020}-\u{E007E}]+\u{E007F}$/u.test(segment) &&
@@ -216,28 +212,39 @@ function countClueEmoji(value: string): number | null {
       )
     )
       return null;
-    count += 1;
   }
-  return count || null;
+  return symbols.length || null;
 }
 
 export function isEmojiClue(value: string): boolean {
   return countClueEmoji(value) !== null;
 }
 
+type CardProblem = { field: "answer" | "emojis"; message: string };
+
+export function getCardProblems(card: CustomCard): CardProblem[] {
+  const problems: CardProblem[] = [];
+  if (!card.answer.trim())
+    problems.push({ field: "answer", message: "add an answer." });
+  const count = countClueEmoji(card.emojis);
+  if (count === null)
+    problems.push({ field: "emojis", message: "add a clue using only emoji." });
+  else if (count > MAX_CLUE_EMOJI)
+    problems.push({
+      field: "emojis",
+      message: `use at most ${MAX_CLUE_EMOJI} emoji so the clue fits the screen.`,
+    });
+  return problems;
+}
+
 export function getPackProblems(pack: CustomPack): string[] {
   const problems: string[] = [];
   if (!pack.name.trim()) problems.push("Give your pack a name.");
-  if (pack.cards.length === 0) problems.push("Add at least one card to play.");
+  if (!pack.cards.length) problems.push("Add at least one card to play.");
   pack.cards.forEach((card, index) => {
-    if (!card.answer.trim()) problems.push(`Card ${index + 1}: add an answer.`);
-    const count = countClueEmoji(card.emojis);
-    if (count === null)
-      problems.push(`Card ${index + 1}: add a clue using only emoji.`);
-    else if (count > MAX_CLUE_EMOJI)
-      problems.push(
-        `Card ${index + 1}: use at most ${MAX_CLUE_EMOJI} emoji so the clue fits the screen.`,
-      );
+    for (const { message } of getCardProblems(card)) {
+      problems.push(`Card ${index + 1}: ${message}`);
+    }
   });
   return problems;
 }

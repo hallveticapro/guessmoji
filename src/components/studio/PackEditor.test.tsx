@@ -129,7 +129,7 @@ describe("custom pack editing", () => {
     const onEdit = vi.fn();
     render(<Editor onEdit={onEdit} />);
     const input = container.querySelector<HTMLInputElement>(
-      'input[aria-describedby="clue-help card-errors"]',
+      'input[aria-describedby~="clue-help"]',
     )!;
     input.setSelectionRange(0, 0);
     act(() => button("Add rocket emoji").click());
@@ -148,11 +148,17 @@ describe("custom pack editing", () => {
     render(<Editor initialPack={initialPack} />);
     expect(button("Add rocket emoji").disabled).toBe(true);
     const input = container.querySelector<HTMLInputElement>(
-      'input[aria-describedby="clue-help card-errors"]',
+      'input[aria-describedby~="clue-help"]',
     )!;
+    expect(input.getAttribute("aria-describedby")).toBe("clue-help");
     change(input, "🌙".repeat(9));
+    expect(input.getAttribute("aria-describedby")).toBe(
+      "clue-help emojis-error",
+    );
+    expect(document.getElementById("emojis-error")?.textContent).toContain(
+      "8 emoji",
+    );
     expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(container.textContent).toContain("Use at most 8 emoji");
     expect(button("Play pack").disabled).toBe(true);
     expect(button("Export backup").disabled).toBe(false);
   });

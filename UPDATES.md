@@ -94,3 +94,4 @@
 2026-12-13 20:44: Shortened the category picker, corrected mobile heading spacing and checked public icon and embed metadata against the assets.
 2026-12-14 18:34: Protected Studio saves across tabs with Web Locks, kept pending drafts recoverable, and made the active pack easier to reopen.
 2026-12-14 18:41: Isolated URL tests from deployment settings and removed React warnings from the clue-rendering regression.
+2026-12-14 18:44: Made Studio clue previews and inputs consistent, associated errors with the affected fields, and handled emoji without platform fonts or Intl.Segmenter.

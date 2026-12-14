@@ -31,7 +31,7 @@ export function PackPreview({
           Live preview
         </h3>
         <p className="text-xs font-bold text-[#445d70]">
-          Only you can see this
+          Try the game controls
         </p>
       </div>
       <div className="relative mt-4 flex min-h-48 min-w-0 items-center overflow-hidden rounded-2xl border border-[#d2e3d9] bg-white px-3 py-10 shadow-[0_4px_0_#dbe9de]">
