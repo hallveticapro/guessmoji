@@ -51,3 +51,5 @@ next-env.d.ts
 .worktrees/
 .superpowers/
 catalog-invariants-report.md
+
+/public/emoji/
