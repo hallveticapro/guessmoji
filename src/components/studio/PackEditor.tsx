@@ -186,9 +186,6 @@ export function PackEditor({
             <h2 id="pack-title" className="text-2xl font-bold">
               Pack details
             </h2>
-            <p className="mt-1 text-sm leading-6 text-[#445d70]">
-              Choose a theme your group knows.
-            </p>
           </div>
           <div className="flex flex-wrap gap-3">
             <button
@@ -251,6 +248,7 @@ export function PackEditor({
             Pack name <span className="font-normal">(required)</span>
             <input
               className={fieldClass}
+              id="pack-name"
               value={pack.name}
               maxLength={PACK_LIMITS.name}
               onChange={(event) =>

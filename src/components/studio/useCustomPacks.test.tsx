@@ -50,12 +50,171 @@ describe("custom library persistence", () => {
   });
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     window.localStorage.clear();
     // Deliberately reload successfully to discard this test's in-memory draft.
     act(() => library.reload());
     act(() => root.unmount());
     container.remove();
     vi.useRealTimers();
+  });
+
+  function queuedLocks() {
+    const requests: { run: () => void; reject: (error: Error) => void }[] = [];
+    vi.stubGlobal("navigator", {
+      locks: {
+        request: (_name: string, callback: () => void) =>
+          new Promise<void>((resolve, reject) => {
+            requests.push({
+              run: () => {
+                callback();
+                resolve();
+              },
+              reject,
+            });
+          }),
+      },
+    });
+    return {
+      async release() {
+        const request = requests.shift();
+        expect(request).toBeDefined();
+        await act(async () => request!.run());
+      },
+      async fail() {
+        const request = requests.shift();
+        expect(request).toBeDefined();
+        await act(async () => request!.reject(new Error("Lock unavailable")));
+      },
+    };
+  }
+
+  it("keeps rapid edits visible and saves only their latest snapshot while waiting for a lock", async () => {
+    const locks = queuedLocks();
+    mount();
+    const id = createNamed("Latest title");
+    act(() =>
+      library.updatePack({
+        ...library.packs[0],
+        description: "Latest description",
+      }),
+    );
+    expect(library.saveState).toBe("saving");
+    expect(savedNames()).toEqual([]);
+    const unload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(unload);
+    expect(unload.defaultPrevented).toBe(true);
+    await locks.release();
+    await locks.release();
+    expect(savedNames()).toEqual([]);
+    expect(library.packs[0]).toMatchObject({
+      id,
+      name: "Latest title",
+      description: "Latest description",
+    });
+    await locks.release();
+    expect(library.saveState).toBe("saved");
+    expect(
+      readPackLibrary(window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY))[0],
+    ).toMatchObject({
+      id,
+      name: "Latest title",
+      description: "Latest description",
+    });
+    const savedUnload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(savedUnload);
+    expect(savedUnload.defaultPrevented).toBe(false);
+  });
+
+  it("preserves the losing draft when competing editors save from the same snapshot", async () => {
+    const original = { ...createEmptyPack(), name: "Original" };
+    window.localStorage.setItem(
+      CUSTOM_PACKS_STORAGE_KEY,
+      serializePackLibrary([original]),
+    );
+    const locks = queuedLocks();
+    mount();
+    const otherContainer = document.createElement("div");
+    document.body.append(otherContainer);
+    const otherRoot = createRoot(otherContainer);
+    let other!: ReturnType<typeof useCustomPacks>;
+    function OtherEditor() {
+      other = useCustomPacks();
+      return null;
+    }
+    act(() => otherRoot.render(<OtherEditor />));
+    act(() => vi.runAllTimers());
+    try {
+      act(() =>
+        library.updatePack({ ...library.packs[0], name: "First tab edit" }),
+      );
+      act(() =>
+        other.updatePack({ ...other.packs[0], name: "Second tab edit" }),
+      );
+      await locks.release();
+      await locks.release();
+      expect(savedNames()).toEqual(["First tab edit"]);
+      expect(other.packs[0].name).toBe("Second tab edit");
+      expect(other.saveState).toBe("conflict");
+      expect(library.packs[0].name).toBe("First tab edit");
+      expect(library.saveState).toBe("saved");
+    } finally {
+      act(() => other.reload());
+      act(() => otherRoot.unmount());
+      otherContainer.remove();
+    }
+  });
+
+  it("cancels pending writes when the user explicitly reloads the saved library", async () => {
+    const locks = queuedLocks();
+    mount();
+    createNamed("Discarded pending draft");
+    act(() => library.reload());
+    await locks.release();
+    await locks.release();
+    expect(library.packs).toEqual([]);
+    expect(library.saveState).toBe("saved");
+    expect(savedNames()).toEqual([]);
+  });
+
+  it("resumes the latest pending draft after navigation and cancels the old editor's writes", async () => {
+    const locks = queuedLocks();
+    mount();
+    const id = createNamed("Draft across navigation");
+    act(() => root.unmount());
+    root = createRoot(container);
+    mount();
+    expect(library.packs[0]).toMatchObject({
+      id,
+      name: "Draft across navigation",
+    });
+    act(() =>
+      library.updatePack({ ...library.packs[0], name: "Changed after return" }),
+    );
+    await locks.release();
+    await locks.release();
+    await locks.release();
+    expect(library.packs[0].name).toBe("Changed after return");
+    expect(savedNames()).toEqual([]);
+    await locks.release();
+    expect(savedNames()).toEqual(["Changed after return"]);
+    expect(library.saveState).toBe("saved");
+  });
+
+  it("retains the latest draft when acquiring a browser lock fails", async () => {
+    const locks = queuedLocks();
+    mount();
+    createNamed("Recoverable draft");
+    await locks.fail();
+    expect(library.saveState).toBe("saving");
+    await locks.fail();
+    expect(library.saveState).toBe("unsaved");
+    expect(library.packs[0].name).toBe("Recoverable draft");
+    expect(savedNames()).toEqual([]);
+    act(() => library.retrySave());
+    await locks.release();
+    expect(savedNames()).toEqual(["Recoverable draft"]);
+    expect(library.saveState).toBe("saved");
   });
 
   it("saves consecutive edits across pack switches synchronously", () => {

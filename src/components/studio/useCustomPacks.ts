@@ -11,7 +11,7 @@ import {
   preparePackLibrary,
 } from "@/lib/custom-packs";
 
-type SaveState = "saved" | "unsaved" | "unavailable" | "conflict";
+type SaveState = "saved" | "saving" | "unsaved" | "unavailable" | "conflict";
 type LibraryState = {
   packs: CustomPack[];
   ready: boolean;
@@ -56,6 +56,7 @@ export function useCustomPacks() {
   const expectedRaw = useRef<string | null | undefined>(undefined);
   const dirty = useRef(false);
   const blocked = useRef(false);
+  const saveRevision = useRef(0);
 
   const publish = useCallback((next: LibraryState) => {
     current.current = next;
@@ -72,6 +73,7 @@ export function useCustomPacks() {
   }, []);
 
   const reload = useCallback(() => {
+    saveRevision.current += 1;
     try {
       const raw = window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY);
       const packs = readPackLibrary(raw);
@@ -92,39 +94,62 @@ export function useCustomPacks() {
 
   const persist = useCallback(
     (packs: CustomPack[], serialized: string) => {
-      try {
-        if (blocked.current || expectedRaw.current === undefined) {
-          publish({
-            ...current.current,
-            packs,
-            saveState: "unavailable",
-            error:
-              "Saving is unavailable until the existing library can be loaded. Export your drafts to keep a copy.",
-          });
-          return;
-        }
-        const raw = window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY);
-        if (raw !== expectedRaw.current) {
-          publish({
-            ...current.current,
-            packs,
-            saveState: "conflict",
-            error:
-              "Your library changed in another tab. Export your drafts before reloading the saved library.",
-          });
-          return;
-        }
-        window.localStorage.setItem(CUSTOM_PACKS_STORAGE_KEY, serialized);
-        expectedRaw.current = serialized;
-        dirty.current = false;
-        publish({ packs, ready: true, saveState: "saved", error: null });
-      } catch (error) {
+      const revision = ++saveRevision.current;
+      const failed = (error: unknown) => {
+        if (revision !== saveRevision.current) return;
         publish({
           ...current.current,
           packs,
           saveState: "unsaved",
           error: `Your changes are in this tab but could not be saved: ${message(error)} Export a copy or retry saving.`,
         });
+      };
+      const write = () => {
+        if (revision !== saveRevision.current) return;
+        try {
+          if (blocked.current || expectedRaw.current === undefined) {
+            publish({
+              ...current.current,
+              packs,
+              saveState: "unavailable",
+              error:
+                "Saving is unavailable until the existing library can be loaded. Export your drafts to keep a copy.",
+            });
+            return;
+          }
+          const raw = window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY);
+          if (raw !== expectedRaw.current) {
+            publish({
+              ...current.current,
+              packs,
+              saveState: "conflict",
+              error:
+                "Your library changed in another tab. Export your drafts before reloading the saved library.",
+            });
+            return;
+          }
+          window.localStorage.setItem(CUSTOM_PACKS_STORAGE_KEY, serialized);
+          expectedRaw.current = serialized;
+          dirty.current = false;
+          publish({ packs, ready: true, saveState: "saved", error: null });
+        } catch (error) {
+          failed(error);
+        }
+      };
+      try {
+        if (navigator.locks?.request) {
+          publish({
+            ...current.current,
+            packs,
+            saveState: "saving",
+            error: null,
+          });
+          void navigator.locks
+            .request(CUSTOM_PACKS_STORAGE_KEY, write)
+            .catch(failed);
+        } else write();
+      } catch (error) {
+        failed(error);
       }
     },
     [publish],
@@ -147,7 +172,12 @@ export function useCustomPacks() {
         expectedRaw.current = pendingSession.expectedRaw;
         blocked.current = pendingSession.blocked;
         dirty.current = true;
-        publish(pendingSession.state);
+        const restored = pendingSession.state;
+        publish(restored);
+        if (restored.saveState === "saving") {
+          const prepared = preparePackLibrary(restored.packs);
+          persist(prepared.packs, prepared.serialized);
+        }
       } else reload();
     }, 0);
     const onStorage = (event: StorageEvent) => {
@@ -170,10 +200,11 @@ export function useCustomPacks() {
     };
     window.addEventListener("storage", onStorage);
     return () => {
+      saveRevision.current += 1;
       window.clearTimeout(timer);
       window.removeEventListener("storage", onStorage);
     };
-  }, [publish, reload]);
+  }, [persist, publish, reload]);
 
   const createPack = useCallback((): CustomPack | null => {
     if (!current.current.ready) return null;

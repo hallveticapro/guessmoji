@@ -92,3 +92,4 @@
 2026-12-13 19:56: Added Studio card search, duplication, emoji selection, validation links and tests for saved custom games and both exits.
 2026-12-13 20:44: Kept round controls in view on phones, added pausable deadline-based countdowns and accessible host settings, and introduced opt-in effects and music.
 2026-12-13 20:44: Shortened the category picker, corrected mobile heading spacing and checked public icon and embed metadata against the assets.
+2026-12-14 18:34: Protected Studio saves across tabs with Web Locks, kept pending drafts recoverable, and made the active pack easier to reopen.

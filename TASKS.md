@@ -10,15 +10,16 @@ Guessmoji is an emoji-based Pictionary / guessing game. A host selects a categor
 
 ## Shared-screen polish and reliability
 
-The December 2026 pass keeps the 60 audited source decks, ten-card rounds, versioned browser data, custom games and host-controlled reveals. It covers five routes plus the recovery states. No publication or deployment is part of this pass.
+The December 2026 pass keeps the 60 audited source decks, ten-card rounds, versioned browser data, custom games and host-controlled reveals. It covers five routes plus the recovery states. After verification, release the reviewed change through a pull request, the protected main branch, GitHub Actions and the existing Arcane project. Verify the published digest against the running revision and exercise the public game.
 
 - [x] Reproduce incomplete history rollover, prevent overwriting a newer history format, and test round size, uniqueness and cycle behavior.
 - [x] Keep the puzzle catalog out of the shared shuffle helper and prepare each validated Studio save once.
 - [ ] Verify the production bundle, patch dependencies and check the standalone container.
-- [ ] Replace missing emoji glyphs, improve navigation and make categories searchable.
+- [x] Replace missing emoji glyphs, improve navigation and make categories searchable.
 - [ ] Check keyboard, timer, audio, focus, reveal and replay behavior on wide and narrow screens.
 - [ ] Improve editing, backup and recovery workflows without changing the saved format.
 - [ ] Repeat production playtests, compare captures and record final evidence.
+- [ ] Review, merge and deploy the verified image with the previous digest recorded for rollback.
 
 The decision log is in [docs/improvements.tsv](docs/improvements.tsv).
 
