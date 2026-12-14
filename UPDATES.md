@@ -98,3 +98,4 @@
 2026-12-14 18:47: Contained mobile topic scrolling and added a trophy illustration, focus handoff and responsive replay actions for completed rounds.
 2026-12-14 18:56: Protect competing pack edits until a safe handoff and preserve drafts on delayed storage events and page restores.
 2026-12-14 18:57: Resolve heading, dialog, countdown and transition contrast findings across the browser accessibility audit.
+2026-12-14 18:58: Add three-engine regression coverage for hosting, keyboard navigation, local authoring, multi-tab saves and accessible dialogs.

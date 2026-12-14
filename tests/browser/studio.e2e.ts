@@ -1,0 +1,210 @@
+import { readFile } from "node:fs/promises";
+import { expect, test, type Page } from "@playwright/test";
+
+const storageKey = "guessmoji:customPacks";
+const name = (page: Page) => page.getByPlaceholder("Name your theme");
+const saved = (page: Page) => page.getByText("Saved in this browser");
+const button = (page: Page, label: string) =>
+  page.getByRole("button", { name: label, exact: true });
+
+async function createPack(page: Page) {
+  await page.goto("/studio");
+  await button(page, "New pack").click();
+  await expect(name(page)).toBeFocused();
+  await name(page).fill("Sky watch");
+  await expect(saved(page)).toBeVisible();
+}
+
+async function exportPack(page: Page) {
+  const downloaded = page.waitForEvent("download");
+  await button(page, "Export backup").click();
+  const result = await downloaded;
+  return JSON.parse(await readFile(await result.path(), "utf8"));
+}
+
+test("a saved pack survives refresh, export, import, play and exit", async ({
+  page,
+}) => {
+  await createPack(page);
+  await page.evaluate(() =>
+    localStorage.setItem("guessmoji:lastCategorySlug", "animals"),
+  );
+  await button(page, "Add card").click();
+  const answer = page.getByPlaceholder("What should players guess?");
+  await expect(answer).toBeFocused();
+  await answer.fill("Space station");
+  await page.getByPlaceholder("Paste or choose emoji").fill("🛰️🌍");
+  await page.getByText("Choose emoji", { exact: true }).click();
+  await button(page, "Add rocket emoji").click();
+  await page.getByRole("combobox").selectOption("hard");
+  for (const width of [1280, 390, 320]) {
+    await page.setViewportSize({ width, height: 800 });
+    const clearance = await page.getByRole("combobox").evaluate(async (el) => {
+      await document.fonts.ready;
+      const select = el as HTMLSelectElement;
+      const box = select.getBoundingClientRect();
+      const arrow = select
+        .parentElement!.querySelector("svg")!
+        .getBoundingClientRect();
+      const text = document.createElement("canvas").getContext("2d")!;
+      const style = getComputedStyle(select);
+      text.font = [style.fontWeight, style.fontSize, style.fontFamily].join(
+        " ",
+      );
+      const widest = Math.max(
+        ...Array.from(
+          select.options,
+          (option) => text.measureText(option.text).width,
+        ),
+      );
+      return {
+        edge: box.right - arrow.right,
+        gap:
+          arrow.left -
+          box.left -
+          parseFloat(style.borderLeftWidth) -
+          parseFloat(style.paddingLeft) -
+          widest,
+      };
+    });
+    expect(clearance.edge).toBeGreaterThanOrEqual(12);
+    expect(clearance.gap).toBeGreaterThanOrEqual(12);
+  }
+  await expect(saved(page)).toBeVisible();
+  await page.reload();
+  await expect(name(page)).toHaveValue("Sky watch");
+  await expect(answer).toHaveValue("Space station");
+  const backup = await exportPack(page);
+  expect(backup.pack.cards[0].emojis).toContain("🚀");
+  await page.locator("input[type=file]").setInputFiles({
+    name: "sky.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await expect(page.getByText(/imported as a new copy/)).toBeVisible();
+  await expect(saved(page)).toBeVisible();
+  const copies = await page.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)!).packs,
+    storageKey,
+  );
+  expect(copies).toHaveLength(2);
+  expect(copies[1].id).not.toBe(copies[0].id);
+  expect(copies[1].cards[0].id).not.toBe(copies[0].cards[0].id);
+  await page.getByRole("link", { name: "Play pack" }).click();
+  await expect(button(page, "Reveal")).toBeVisible();
+  await expect(page.getByText("Space station")).toHaveCount(0);
+  await button(page, "Reveal").click();
+  await expect(
+    page.getByRole("heading", { name: "Space station" }),
+  ).toBeVisible();
+  await button(page, "Finish").click();
+  await page.getByRole("link", { name: "Back to My Packs" }).click();
+  await expect(name(page)).toHaveValue("Sky watch");
+  await expect(page).toHaveURL(new RegExp("pack=" + copies[1].id));
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem("guessmoji:lastCategorySlug"),
+    ),
+  ).toBe("animals");
+});
+
+test("simultaneous first edits leave one saved writer and both drafts intact", async ({
+  page,
+  context,
+}) => {
+  await createPack(page);
+  await page.goto("/");
+  const editors = await Promise.all([context.newPage(), context.newPage()]);
+  const titles = ["Orion", "Vega"];
+  await Promise.all(
+    editors.map(async (editor) => {
+      await editor.goto("/studio");
+      await expect(name(editor)).toHaveValue("Sky watch");
+    }),
+  );
+  await Promise.all(editors.map((editor, i) => name(editor).fill(titles[i])));
+  const states = () =>
+    Promise.all(
+      editors.map(async (editor) => {
+        if (await editor.getByRole("main").getByRole("alert").isVisible())
+          return "draft";
+        return (await saved(editor).isVisible()) ? "saved" : "pending";
+      }),
+    );
+  await expect
+    .poll(async () => (await states()).sort())
+    .toEqual(["draft", "saved"]);
+  const writer = (await states()).indexOf("saved");
+  await expect
+    .poll(() =>
+      page.evaluate(
+        (key) => JSON.parse(localStorage.getItem(key)!).packs[0].name,
+        storageKey,
+      ),
+    )
+    .toBe(titles[writer]);
+  for (const [i, editor] of editors.entries())
+    await expect(name(editor)).toHaveValue(titles[i]);
+});
+
+test("a competing editor can export a draft while the first editor saves", async ({
+  page,
+  context,
+}) => {
+  await createPack(page);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(name(other)).toHaveValue("Sky watch");
+  await name(other).fill("Vega");
+  const alert = other.getByRole("main").getByRole("alert");
+  await expect(alert).toContainText("Another tab is editing your library");
+  await name(page).fill("Orion");
+  await expect(saved(page)).toBeVisible();
+  await expect(alert).toContainText("Another tab changed your library");
+  await expect(name(other)).toHaveValue("Vega");
+  await page.close();
+  await name(other).fill("Vega draft");
+  expect((await exportPack(other)).pack.name).toBe("Vega draft");
+  const reader = await context.newPage();
+  await reader.goto("/studio");
+  await expect(name(reader)).toHaveValue("Orion");
+});
+
+test("the other editor can explicitly retry after an unchanged handoff", async ({
+  page,
+  context,
+}) => {
+  await createPack(page);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(name(other)).toHaveValue("Sky watch");
+  await name(other).fill("Next sky");
+  await expect(button(other, "Retry saving")).toBeVisible();
+  await page.getByRole("link", { name: "Categories", exact: true }).click();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await button(other, "Retry saving").click();
+  await expect(saved(other)).toBeVisible();
+  await other.reload();
+  await expect(name(other)).toHaveValue("Next sky");
+});
+
+test("a damaged library stays byte-for-byte intact while a draft is recovered", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.evaluate(
+    (key) => localStorage.setItem(key, "{corrupted"),
+    storageKey,
+  );
+  await page.goto("/studio");
+  await expect(page.getByRole("main").getByRole("alert")).toContainText(
+    "Browser saving is unavailable",
+  );
+  await button(page, "New pack").click();
+  await name(page).fill("Rescued draft");
+  await expect(button(page, "Play pack")).toBeDisabled();
+  expect((await exportPack(page)).pack.name).toBe("Rescued draft");
+  expect(
+    await page.evaluate((key) => localStorage.getItem(key), storageKey),
+  ).toBe("{corrupted");
+});

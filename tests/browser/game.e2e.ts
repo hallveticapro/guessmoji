@@ -1,0 +1,134 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const button = (page: Page, name: string) =>
+  page.getByRole("button", { name, exact: true });
+
+async function checkViewport(page: Page) {
+  const { width, content } = await page.evaluate(() => ({
+    width: innerWidth,
+    content: document.documentElement.scrollWidth,
+  }));
+  expect(content).toBe(width);
+}
+
+test("topic filters stay inside the phone while the results update", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/categories");
+  const search = page.getByRole("searchbox", { name: "Search categories" });
+  const decks = page.locator("#category-results a");
+  await expect(decks).toHaveCount(60);
+  await checkViewport(page);
+  await button(page, "Everyday & celebrations").click();
+  await expect(button(page, "Everyday & celebrations")).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+  await checkViewport(page);
+  await search.fill("Impossible topic");
+  await button(page, "Show all categories").click();
+  await expect(search).toBeFocused();
+  await expect(decks).toHaveCount(60);
+  await search.fill("animals");
+  await page.locator('a[href="/play/animals"]').click();
+  await expect(button(page, "Reveal")).toBeVisible();
+  await checkViewport(page);
+});
+
+test("keyboard hosting leaves settings, ordinary controls and browser shortcuts alone", async ({
+  page,
+}) => {
+  await page.goto("/play/animals");
+  const play = page.locator("[data-face]");
+  const opener = button(page, "Open game settings");
+  await expect(play).toHaveAttribute("data-face", "clue");
+  await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
+  await page.keyboard.press("h");
+  await expect(play).toHaveAttribute("data-face", "hint");
+  await page.keyboard.press("Space");
+  await expect(play).toHaveAttribute("data-face", "answer");
+  await page.keyboard.press("Escape");
+  await expect(play).toHaveAttribute("data-face", "clue");
+  await opener.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(button(page, "Close settings")).toBeFocused();
+  await page.keyboard.press("Shift+Tab");
+  await expect(dialog.locator(":focus")).toHaveCount(1);
+  await page.keyboard.press("Tab");
+  await expect(button(page, "Close settings")).toBeFocused();
+  await dialog.getByRole("spinbutton").fill("12");
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+  await expect(dialog).toHaveCount(0);
+  await page.keyboard.press("Control+ArrowRight");
+  await expect(page.getByText("1 / 10", { exact: false })).toBeVisible();
+  await page.keyboard.press("ArrowRight");
+  await expect(page.getByText("2 / 10", { exact: false })).toBeVisible();
+  await page.keyboard.press("ArrowLeft");
+  await page.keyboard.press("Space");
+  await expect(dialog).toBeVisible();
+  await expect(play).toHaveAttribute("data-face", "clue");
+});
+
+test("host controls stay reachable through a complete landscape round and replay", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.goto("/play/random-mix");
+  const answers = new Set();
+  for (let card = 1; card <= 10; card++) {
+    const field = page.locator("[data-face]");
+    await expect(field).toHaveAttribute("data-face", "clue");
+    await expect(field.locator("h2, dl")).toHaveCount(0);
+    await expect(button(page, "Reveal")).toBeInViewport({ ratio: 1 });
+    await button(page, "Reveal").click();
+    await expect(field.locator("dl")).toBeAttached();
+    answers.add(await field.locator("h2").textContent());
+    const next = button(page, card === 10 ? "Finish" : "Next");
+    await expect(next).toBeInViewport({ ratio: 1 });
+    await next.click();
+  }
+  expect(answers.size).toBe(10);
+  await expect(
+    page.getByRole("heading", { name: /You finished/ }),
+  ).toBeFocused();
+  await expect(
+    page.getByRole("link", { name: "Return to Categories" }),
+  ).toBeInViewport({ ratio: 1 });
+  await button(page, "Play Again").click();
+  await expect(page.getByText("1 / 10", { exact: false })).toBeVisible();
+  await expect(button(page, "Reveal")).toBeVisible();
+  await checkViewport(page);
+});
+
+test("countdown pauses, stops on reveal and resets on the next clue", async ({
+  page,
+}) => {
+  await page.goto("/play/animals");
+  await button(page, "Open game settings").click();
+  await page.getByRole("spinbutton").fill("30");
+  await button(page, "Apply").click();
+  await page.getByRole("button", { name: /^Pause timer, \d+s$/ }).click();
+  await expect(
+    page.getByRole("button", { name: /^Resume timer, \d+s$/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /^Resume timer, \d+s$/ }).click();
+  await button(page, "Reveal").click();
+  await expect(
+    page.getByRole("button", { name: /^Timer stopped, \d+s$/ }),
+  ).toBeDisabled();
+  await button(page, "Next").click();
+  await expect(
+    page.getByRole("button", { name: /^Pause timer, \d+s$/ }),
+  ).toBeEnabled();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: /^Pause timer, \d+s$/ }),
+  ).toBeVisible();
+  await button(page, "Open game settings").click();
+  await button(page, "Off").click();
+  await expect(page.getByRole("timer")).toHaveCount(0);
+});
