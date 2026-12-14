@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import {
   useCallback,
@@ -8,7 +9,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Emoji, EmojiText } from "@/components/ui/Emoji";
+import { EmojiText } from "@/components/ui/Emoji";
 import { Icon } from "@/components/ui/Icon";
 import { getRandomizedPuzzles } from "@/lib/shuffle";
 import type { Category, Puzzle } from "@/types/puzzle";
@@ -51,6 +52,10 @@ function browserStorage() {
   } catch {
     return undefined;
   }
+}
+
+function focusOnCompletion(heading: HTMLHeadingElement | null) {
+  heading?.focus({ preventScroll: true });
 }
 
 function SoundButton({ audio }: { audio: ReturnType<typeof useGameAudio> }) {
@@ -246,16 +251,17 @@ export function GameBoard({
     return (
       <section data-game="" className={styles.end}>
         <div className={styles.celebration}>
-          <span className={styles.trophy} aria-hidden="true">
-            <Emoji value="🏆" />
-          </span>
+          <Image
+            className={styles.trophy}
+            src="/assets/guessmoji-celebration.webp"
+            alt=""
+            unoptimized
+            width={750}
+            height={500}
+            loading="eager"
+          />
           <p className={styles.kicker}>Category complete</p>
-          <h1
-            tabIndex={-1}
-            ref={(heading) => {
-              heading?.focus({ preventScroll: true });
-            }}
-          >
+          <h1 tabIndex={-1} ref={focusOnCompletion}>
             You finished <EmojiText text={category.name} />
           </h1>
           <p>
@@ -317,7 +323,7 @@ export function GameBoard({
           </Link>
           <h1>
             <span aria-hidden="true">
-              <Emoji value={category.icon ?? "🃏"} />
+              <EmojiText text={category.icon || "🃏"} />
             </span>
             <span>
               <EmojiText text={category.name} />

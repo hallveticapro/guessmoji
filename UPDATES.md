@@ -95,3 +95,4 @@
 2026-12-14 18:34: Protected Studio saves across tabs with Web Locks, kept pending drafts recoverable, and made the active pack easier to reopen.
 2026-12-14 18:41: Isolated URL tests from deployment settings and removed React warnings from the clue-rendering regression.
 2026-12-14 18:44: Made Studio clue previews and inputs consistent, associated errors with the affected fields, and handled emoji without platform fonts or Intl.Segmenter.
+2026-12-14 18:47: Contained mobile topic scrolling and added a trophy illustration, focus handoff and responsive replay actions for completed rounds.

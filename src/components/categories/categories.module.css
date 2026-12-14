@@ -136,6 +136,7 @@
   background: #eef7f1;
 }
 .filters {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
@@ -551,6 +552,11 @@
     text-align: center;
     line-height: 1.25;
   }
+}
+@media (max-width: 365px) {
+  .introActions { gap: 8px; }
+  .randomMix { gap: 6px; padding-inline: 9px; }
+  .randomMix > svg { display: none; }
 }
 @media (prefers-reduced-motion: reduce) {
   .page *,

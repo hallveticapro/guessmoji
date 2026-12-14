@@ -27,7 +27,7 @@
   display: flex; flex: 1; align-items: center; gap: .4em; font-size: clamp(1.45rem, 2.3vw, 2.5rem);
   min-width: 0; overflow-wrap: anywhere;
 }
-.bar h1 > span:first-child { flex-shrink: 0; font-size: 1.12em; }
+.bar h1 > span:first-child { flex-shrink: 0; max-width: 2.3em; overflow: hidden; white-space: nowrap; font-size: 1.12em; }
 .bar h1 > span:last-child { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; padding-bottom: .05em; }
 .tools { gap: 10px; }
 .tool, .timer {
@@ -152,7 +152,7 @@
 .celebration { width: min(760px, 100%); overflow-wrap: anywhere; font-size: 1.23rem; }
 .celebration h1 { margin: 12px auto; font-size: clamp(2.4rem, 5.3vw, 4rem); text-wrap: balance; }
 .celebration h1:focus { outline: none !important; }
-.trophy { display: block; font-size: clamp(90px, 19dvh, 180px); line-height: 1; margin-bottom: .28em;
+.trophy { display: block; width: min(82%, 47dvh, 395px); height: auto; margin: 0 auto clamp(14px, 3dvh, 28px);
   animation: celebrate .48s cubic-bezier(.2, .9, .38, 1.32); }
 @keyframes celebrate { from { opacity: 0; transform: rotate(-10deg) scale(.6); } }
 .endButtons { margin-top: 32px; gap: 18px; justify-content: center; flex-wrap: wrap; }
@@ -204,6 +204,7 @@
 }
 @media (max-height: 650px) {
   .board { padding-block: 12px 18px; }
+  .celebration h1 { font-size: clamp(1.8rem, 8.5vw, 2.25rem); }
   .round { gap: 12px; }
   .cardBody { padding-block: 14px; }
   .actions > button { min-height: 48px; padding-block: 8px; }
@@ -214,6 +215,14 @@
 }
 @media (max-height: 500px) and (min-width: 535px) {
   .board { padding: 9px 3vw 14px; }
+  .end { padding: 12px 20px 18px; }
+  .celebration { display: grid; grid-template-columns: min(34vw, 55dvh) 1fr; column-gap: 3vw; align-items: center; }
+  .celebration .kicker { align-self: end; }
+  .celebration h1 { margin: 6px auto; font-size: clamp(1.65rem, 5vw, 2.4rem); }
+  .celebration > p:last-of-type { align-self: start; font-size: 1.05rem; }
+  .trophy { grid-row: 1 / 4; width: 100%; margin: 0; }
+  .endButtons { grid-column: 1 / -1; flex-direction: row; margin-top: 20px; }
+  .endButtons > * { width: auto; }
   .round { gap: 9px; }
   .bar { flex-wrap: nowrap; }
   .bar h1 { font-size: 1.06rem; }

@@ -118,6 +118,7 @@ describe("GameBoard", () => {
     );
 
     expect(container.textContent).toContain("Category complete");
+    expect(document.activeElement).toBe(container.querySelector("h1"));
 
     await act(async () => {
       clickButton(container, "Play Again");

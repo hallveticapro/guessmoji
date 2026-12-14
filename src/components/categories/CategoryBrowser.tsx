@@ -81,7 +81,7 @@ export function CategoryBrowser({
               ref={searchRef}
               type="search"
               value={query}
-              placeholder="Search movies, animals, space…"
+              placeholder="Search movies, animals…"
               autoComplete="off"
               onChange={(event) => setQuery(event.target.value)}
               onKeyDown={(event) => {
