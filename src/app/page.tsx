@@ -16,7 +16,7 @@ export default function Home() {
       <section className={styles.hero} aria-labelledby="welcome">
         <div className={styles.pitch}>
           <h1 id="welcome">
-            Guess the<br />
+            Guess the{" "}<br />
             <span>emoji!
               <svg aria-hidden="true" viewBox="0 0 326 31" preserveAspectRatio="none">
                 <path d="M3 21Q121-15 310 12q10 1 14 9-47-6-81-3 21 3 25 7Q157 13 12 30 0 30 3 21Z" fill="#ffca36" />

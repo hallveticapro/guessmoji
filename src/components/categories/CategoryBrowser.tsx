@@ -44,52 +44,33 @@ export function CategoryBrowser({
       <div className={styles.container}>
         <div className={styles.intro}>
           <div className={styles.heading}>
-            <p className={styles.eyebrow}>A little clue. A big aha.</p>
-            <h1>What are we guessing?</h1>
+            <h1>Choose a category</h1>
             <p className={styles.description}>
-              Pick something your group loves. We’ll deal ten emoji clues. You
-              bring the guesses.
+              Ten clues per round. Freshly shuffled.
             </p>
-            <div className={styles.collectionStats}>
-              <span>
-                <Icon name="cards" size={18} /> {themedCategories.length} themed
-                categories
-              </span>
-              <span>
-                <Icon name="check" size={18} /> No sign-up. Just play.
-              </span>
-            </div>
           </div>
-          {randomMix && (
-            <Link
-              href={`/play/${randomMix.slug}`}
-              prefetch={false}
-              className={styles.randomMix}
-            >
-              <div className={styles.randomArt} aria-hidden="true">
-                <Emoji value="🎲" />
-              </div>
-              <div className={styles.randomCopy}>
-                <span className={styles.randomEyebrow}>Can’t choose?</span>
-                <h2>Mix it up.</h2>
-                <p>Ten surprises from across the collection.</p>
-                <span className={styles.randomAction}>
-                  Play Random Mix <Icon name="arrow-right" size={19} />
+          <div className={styles.introActions}>
+            {randomMix && (
+              <Link
+                href={`/play/${randomMix.slug}`}
+                prefetch={false}
+                className={styles.randomMix}
+              >
+                <span className={styles.randomArt} aria-hidden="true">
+                  <Emoji value="🎲" />
                 </span>
-              </div>
+                Play Random Mix <Icon name="arrow-right" size={18} />
+              </Link>
+            )}
+            <Link href="/studio" prefetch={false} className={styles.studioLink}>
+              <Icon name="plus" size={17} /> Make a pack
             </Link>
-          )}
+          </div>
         </div>
 
         <LastCategoryLink categories={categories} />
 
         <div className={styles.browse}>
-          <div className={styles.browseHeading}>
-            <h2>Find your kind of fun</h2>
-            <Link href="/studio" prefetch={false} className={styles.studioLink}>
-              <Icon name="plus" size={18} /> Make your own pack
-            </Link>
-          </div>
           <div className={styles.search}>
             <Icon name="search" size={21} />
             <label className={styles.srOnly} htmlFor="category-search">
@@ -183,12 +164,9 @@ export function CategoryBrowser({
                     <span>Grades {category.recommendedGradeBand}</span>
                   )}
                 </div>
-                <div className={styles.cardBottom}>
-                  <span>Let’s play</span>
-                  <span className={styles.cardArrow}>
-                    <Icon name="arrow-right" size={18} />
-                  </span>
-                </div>
+                <span className={styles.cardArrow} aria-hidden="true">
+                  <Icon name="arrow-right" size={18} />
+                </span>
               </Link>
             ))}
           </div>
@@ -205,10 +183,6 @@ export function CategoryBrowser({
             </div>
           )}
         </div>
-        <p className={styles.roundNote}>
-          <Icon name="shuffle" size={16} /> A fresh shuffle every time. Ten
-          clues per round.
-        </p>
       </div>
     </section>
   );

@@ -88,7 +88,6 @@ li:nth-child(3) .stepArt { background: #ffe488; transform: rotate(-3deg); }
   .art { width: min(88%,395px,50vh); margin: 0; }
   .pitch h1 { font-size: clamp(3.3rem, 11.3vw, 4.9rem); line-height: 1; }
   .pitch h1 br { display:none; }
-  .pitch h1 span { margin-left: .18em; }
   .pitch p { margin: 22px auto; font-size: 1.09rem; max-width: 25em; }
   .actions { justify-content:center; gap:16px; }
   .actions a { min-height: 54px; padding-inline: 21px; }
