@@ -36,7 +36,10 @@ describe("round-history storage", () => {
 
     writeCategoryRoundHistory(storage, "animals", ["cat", "dog"]);
 
-    expect(readCategoryRoundHistory(storage, "animals")).toEqual(["cat", "dog"]);
+    expect(readCategoryRoundHistory(storage, "animals")).toEqual([
+      "cat",
+      "dog",
+    ]);
   });
 
   it("keeps histories isolated by category", () => {
@@ -51,7 +54,9 @@ describe("round-history storage", () => {
 
   it("handles unavailable and quota-limited storage", () => {
     expect(readCategoryRoundHistory(undefined, "animals")).toEqual([]);
-    expect(() => writeCategoryRoundHistory(undefined, "animals", ["cat"])).not.toThrow();
+    expect(() =>
+      writeCategoryRoundHistory(undefined, "animals", ["cat"]),
+    ).not.toThrow();
 
     const quotaStorage = {
       getItem() {
@@ -62,7 +67,9 @@ describe("round-history storage", () => {
       },
     };
 
-    expect(() => writeCategoryRoundHistory(quotaStorage, "animals", ["cat"])).not.toThrow();
+    expect(() =>
+      writeCategoryRoundHistory(quotaStorage, "animals", ["cat"]),
+    ).not.toThrow();
   });
 
   it("swallows storage read and write errors", () => {
@@ -79,6 +86,63 @@ describe("round-history storage", () => {
     expect(() =>
       writeCategoryRoundHistory(throwingStorage, "animals", ["cat"]),
     ).not.toThrow();
+  });
+
+  it("preserves a newer history document when this app cannot read its version", () => {
+    const storage = createMemoryStorage();
+    const raw = JSON.stringify({
+      version: 2,
+      categories: { animals: ["cat"] },
+      future: true,
+    });
+    storage.setItem(ROUND_HISTORY_STORAGE_KEY, raw);
+
+    expect(readCategoryRoundHistory(storage, "animals")).toEqual([]);
+    writeCategoryRoundHistory(storage, "animals", ["dog"]);
+
+    expect(storage.getItem(ROUND_HISTORY_STORAGE_KEY)).toBe(raw);
+  });
+
+  it("does not write when reading the existing history fails", () => {
+    const writes: string[] = [];
+    const storage = {
+      getItem() {
+        throw new Error("Read blocked");
+      },
+      setItem(_key: string, value: string) {
+        writes.push(value);
+      },
+    };
+
+    writeCategoryRoundHistory(storage, "animals", ["cat"]);
+
+    expect(writes).toEqual([]);
+  });
+
+  it("recovers malformed history while keeping the current versioned format", () => {
+    const storage = createMemoryStorage();
+    storage.setItem(ROUND_HISTORY_STORAGE_KEY, "not-json");
+
+    writeCategoryRoundHistory(storage, "animals", ["cat"]);
+
+    expect(
+      JSON.parse(storage.getItem(ROUND_HISTORY_STORAGE_KEY) ?? ""),
+    ).toEqual({
+      version: 1,
+      categories: { animals: ["cat"] },
+    });
+  });
+
+  it("round-trips category names that also exist on Object.prototype", () => {
+    const storage = createMemoryStorage();
+
+    writeCategoryRoundHistory(storage, "__proto__", ["one"]);
+    writeCategoryRoundHistory(storage, "constructor", ["two"]);
+    writeCategoryRoundHistory(storage, "animals", ["cat"]);
+
+    expect(readCategoryRoundHistory(storage, "__proto__")).toEqual(["one"]);
+    expect(readCategoryRoundHistory(storage, "constructor")).toEqual(["two"]);
+    expect(readCategoryRoundHistory(storage, "animals")).toEqual(["cat"]);
   });
 });
 

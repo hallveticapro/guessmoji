@@ -23,7 +23,7 @@ import {
   gameCardClassName,
   primaryPillActionClassName,
 } from "@/components/ui/styles";
-import { getRandomizedPuzzles } from "@/lib/puzzles";
+import { getRandomizedPuzzles } from "@/lib/shuffle";
 import type { Category, Puzzle } from "@/types/puzzle";
 
 type GameBoardProps = {
