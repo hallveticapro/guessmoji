@@ -2,39 +2,39 @@ import { useCallback, useEffect, useState } from "react";
 
 export function useFullscreenMode() {
   const [isFullscreen, setIsFullscreen] = useState(false);
+  const [available, setAvailable] = useState(false);
+  const [denied, setDenied] = useState(false);
 
   const toggleFullscreenMode = useCallback(async () => {
     try {
-      if (!document.fullscreenEnabled) {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (document.fullscreenEnabled)
+        await document.documentElement.requestFullscreen();
+      else {
+        setDenied(true);
         return;
       }
-
-      if (document.fullscreenElement) {
-        await document.exitFullscreen();
-        return;
-      }
-
-      await document.documentElement.requestFullscreen();
+      setDenied(false);
     } catch {
-      // Some browsers or displays can deny fullscreen requests.
+      setDenied(true);
     } finally {
       setIsFullscreen(Boolean(document.fullscreenElement));
     }
   }, []);
 
   useEffect(() => {
-    function syncFullscreenState() {
+    function sync() {
+      setAvailable(Boolean(document.fullscreenEnabled));
       setIsFullscreen(Boolean(document.fullscreenElement));
+      setDenied(false);
     }
-
-    const timeoutId = window.setTimeout(syncFullscreenState, 0);
-    document.addEventListener("fullscreenchange", syncFullscreenState);
-
+    const id = window.setTimeout(sync, 0);
+    document.addEventListener("fullscreenchange", sync);
     return () => {
-      window.clearTimeout(timeoutId);
-      document.removeEventListener("fullscreenchange", syncFullscreenState);
+      window.clearTimeout(id);
+      document.removeEventListener("fullscreenchange", sync);
     };
   }, []);
 
-  return { isFullscreen, toggleFullscreenMode };
+  return { isFullscreen, available, denied, toggleFullscreenMode };
 }

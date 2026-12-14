@@ -48,6 +48,15 @@ describe("game keyboard shortcuts", () => {
     expect(getGameKeyboardAction("f", baseState)).toBe("fullscreen");
   });
 
+  it.each([" ", "ArrowRight", "ArrowLeft", "h", "s", "r", "f"])(
+    "keeps %s from changing the board while settings are open",
+    (key) => {
+      expect(
+        getGameKeyboardAction(key, { ...baseState, isSettingsOpen: true }),
+      ).toBeNull();
+    },
+  );
+
   it("closes settings before hiding clues on Escape", () => {
     expect(
       getGameKeyboardAction("Escape", {

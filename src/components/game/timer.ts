@@ -11,6 +11,6 @@ export function coerceTimerSeconds(value: string | number): number {
 
   return Math.min(
     MAX_TIMER_SECONDS,
-    Math.max(MIN_TIMER_SECONDS, parsedValue),
+    Math.max(MIN_TIMER_SECONDS, Math.trunc(parsedValue)),
   );
 }

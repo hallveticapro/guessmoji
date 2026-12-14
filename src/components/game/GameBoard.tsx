@@ -1,34 +1,39 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AnswerReveal } from "@/components/game/AnswerReveal";
-import { EmojiClue } from "@/components/game/EmojiClue";
-import { GameControls } from "@/components/game/GameControls";
-import { getGameKeyboardAction } from "@/components/game/keyboard";
-import { ProgressIndicator } from "@/components/game/ProgressIndicator";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
+import { Emoji, EmojiText } from "@/components/ui/Emoji";
+import { Icon } from "@/components/ui/Icon";
+import { getRandomizedPuzzles } from "@/lib/shuffle";
+import type { Category, Puzzle } from "@/types/puzzle";
+import { AnswerReveal } from "./AnswerReveal";
+import { DEFAULT_AUDIO_SETTINGS, useGameAudio } from "./audio";
+import { EmojiClue } from "./EmojiClue";
+import { GameControls } from "./GameControls";
+import { getGameKeyboardAction, shouldHandleGameKey } from "./keyboard";
+import { ProgressIndicator } from "./ProgressIndicator";
 import {
   readCategoryRoundHistory,
   writeCategoryRoundHistory,
-} from "@/components/game/round-history-storage";
+} from "./round-history-storage";
 import {
   selectCategoryRound,
   SOURCE_CATEGORY_ROUND_COUNT,
-} from "@/components/game/round-history";
-import { useFullscreenMode } from "@/components/game/useFullscreenMode";
-import { useGameTimer } from "@/components/game/useGameTimer";
-import { useLastCategoryPersistence } from "@/components/game/useLastCategoryPersistence";
-import {
-  cx,
-  gameCardClassName,
-  primaryPillActionClassName,
-} from "@/components/ui/styles";
-import { getRandomizedPuzzles } from "@/lib/shuffle";
-import type { Category, Puzzle } from "@/types/puzzle";
+} from "./round-history";
+import { useFullscreenMode } from "./useFullscreenMode";
+import { useGameTimer } from "./useGameTimer";
+import { useLastCategoryPersistence } from "./useLastCategoryPersistence";
+import styles from "./board.module.css";
 
 type GameBoardProps = {
   category: Category;
-  categories: Category[];
+  categories: Pick<Category, "id" | "name">[];
   initialPuzzles: Puzzle[];
   sessionPuzzleCount?: number;
   returnHref?: string;
@@ -37,6 +42,46 @@ type GameBoardProps = {
   minEmojiFontSize?: number;
   useRoundHistory?: boolean;
 };
+
+type Face = "clue" | "hint" | "answer" | "complete";
+
+function browserStorage() {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
+}
+
+function SoundButton({ audio }: { audio: ReturnType<typeof useGameAudio> }) {
+  const { effects, music, volume } = audio.settings;
+  const muted = volume === 0 || (!effects && !music);
+  const lastVolume = useRef(DEFAULT_AUDIO_SETTINGS.volume);
+  if (!audio.available) return null;
+  const label = muted ? "Turn sound on" : "Mute sound";
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      className={styles.tool}
+      onClick={() => {
+        if (muted) {
+          audio.updateSettings({
+            effects: effects || !music,
+            volume: volume || lastVolume.current,
+          });
+          audio.play("tap");
+        } else {
+          lastVolume.current = volume;
+          audio.updateSettings({ volume: 0 });
+        }
+      }}
+    >
+      <Icon name={muted ? "mute" : "volume"} size={22} />
+    </button>
+  );
+}
 
 export function GameBoard({
   category,
@@ -49,408 +94,373 @@ export function GameBoard({
   minEmojiFontSize,
   useRoundHistory = true,
 }: GameBoardProps) {
-  const sourceRoundCount = sessionPuzzleCount ?? SOURCE_CATEGORY_ROUND_COUNT;
-  const isSourceCategory = useRoundHistory && category.id !== "random-mix";
-  const timerResetCategoryIdRef = useRef<string | null>(null);
-  const [puzzles, setPuzzles] = useState(() =>
-    getInitialSessionPuzzles(
-      initialPuzzles,
-      isSourceCategory ? sourceRoundCount : sessionPuzzleCount,
-    ),
-  );
+  const [puzzles, setPuzzles] = useState<Puzzle[]>([]);
   const [currentIndex, setCurrentIndex] = useState(0);
-  const [isAnswerVisible, setIsAnswerVisible] = useState(false);
-  const [isHintVisible, setIsHintVisible] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const [isComplete, setIsComplete] = useState(false);
-  const { isFullscreen, toggleFullscreenMode } = useFullscreenMode();
-  const {
-    changeTimer: applyTimerDuration,
-    resetTimer,
-    stopTimer,
-    timerDuration,
-    timeRemaining,
-  } = useGameTimer();
+  const [face, setFace] = useState<Face>("clue");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const audio = useGameAudio();
+  const { play } = audio;
+  const screen = useFullscreenMode();
+  const currentPuzzle = puzzles[currentIndex];
+  const isLast = currentIndex === puzzles.length - 1;
+  const revealed = face === "answer";
+  const hint = face === "hint";
+  const complete = face === "complete";
+  const timer = useGameTimer(settingsOpen || !currentPuzzle);
+  const { timerDuration, timeRemaining, paused } = timer;
+  const previousSeconds = useRef(0);
+  const exitLabel =
+    returnHref === "/categories" ? "Back to Categories" : returnLabel;
 
   useLastCategoryPersistence(category, rememberCategory);
 
-  const categoryNamesById = useMemo(
-    () => new Map(categories.map((item) => [item.id, item.name])),
-    [categories],
-  );
-
-  const currentPuzzle = puzzles[currentIndex];
-  const isLastPuzzle = currentIndex >= puzzles.length - 1;
-
-  const preparePuzzleDeck = useCallback(() => {
-    if (isSourceCategory) {
-      const storage = getBrowserStorage();
-      const seenIds = readCategoryRoundHistory(storage, category.id);
+  const deal = useCallback(() => {
+    if (useRoundHistory && category.id !== "random-mix") {
+      const storage = browserStorage();
+      const seen = readCategoryRoundHistory(storage, category.id);
       const selection = selectCategoryRound(
         initialPuzzles,
-        seenIds,
-        sourceRoundCount,
+        seen,
+        sessionPuzzleCount ?? SOURCE_CATEGORY_ROUND_COUNT,
       );
-
       writeCategoryRoundHistory(storage, category.id, selection.seenIds);
       return selection.puzzles;
     }
-
-    const shuffledPuzzles = getRandomizedPuzzles(initialPuzzles);
-
-    return shuffledPuzzles.slice(
-      0,
-      sessionPuzzleCount ?? shuffledPuzzles.length,
-    );
-  }, [
-    category.id,
-    initialPuzzles,
-    isSourceCategory,
-    sessionPuzzleCount,
-    sourceRoundCount,
-  ]);
+    return getRandomizedPuzzles(initialPuzzles).slice(0, sessionPuzzleCount);
+  }, [category.id, initialPuzzles, sessionPuzzleCount, useRoundHistory]);
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      setPuzzles(preparePuzzleDeck());
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled) return;
+      setPuzzles(deal());
       setCurrentIndex(0);
-      setIsComplete(false);
-      setIsAnswerVisible(false);
-      setIsHintVisible(false);
-      setIsSettingsOpen(false);
-    }, 0);
-
+      setFace("clue");
+      setSettingsOpen(false);
+    });
     return () => {
-      window.clearTimeout(timeoutId);
+      cancelled = true;
     };
-  }, [preparePuzzleDeck]);
+  }, [deal]);
 
   useEffect(() => {
-    if (timerResetCategoryIdRef.current === category.id) {
+    if (
+      !settingsOpen &&
+      !paused &&
+      timerDuration > 0 &&
+      timeRemaining < previousSeconds.current &&
+      timeRemaining <= 3
+    ) {
+      play(timeRemaining === 0 ? "time-up" : "warning");
+    }
+    previousSeconds.current = timeRemaining;
+  }, [paused, play, settingsOpen, timeRemaining, timerDuration]);
+
+  function goTo(index: number, cue: "deal" | "shuffle" = "deal") {
+    if (index < 0) return;
+    setSettingsOpen(false);
+    if (index >= puzzles.length) {
+      setFace("complete");
+      timer.stopTimer();
+      play("complete");
       return;
     }
+    setCurrentIndex(index);
+    setFace("clue");
+    timer.resetTimer();
+    play(cue);
+  }
 
-    timerResetCategoryIdRef.current = category.id;
-    resetTimer();
-  }, [category.id, resetTimer]);
+  function shuffle() {
+    setPuzzles(getRandomizedPuzzles(puzzles));
+    goTo(0, "shuffle");
+  }
 
-  const resetPuzzleState = useCallback(() => {
-    setIsAnswerVisible(false);
-    setIsHintVisible(false);
-    setIsSettingsOpen(false);
-    resetTimer();
-  }, [resetTimer]);
+  function toggleHint() {
+    if (revealed || !currentPuzzle.hint) return;
+    setFace(hint ? "clue" : "hint");
+    play(hint ? "tap" : "hint");
+  }
 
-  const showAnswer = useCallback(() => {
-    setIsAnswerVisible(true);
-    setIsHintVisible(false);
-    stopTimer();
-  }, [stopTimer]);
+  function toggleAnswer() {
+    setFace(revealed ? "clue" : "answer");
+    if (!revealed) timer.stopTimer();
+    play(revealed ? "tap" : "reveal");
+  }
 
-  const hideAnswer = useCallback(() => {
-    setIsAnswerVisible(false);
-  }, []);
-
-  const closeSettings = useCallback(() => {
-    setIsSettingsOpen(false);
-  }, []);
-
-  const toggleHint = useCallback(() => {
-    if (isAnswerVisible) {
-      return;
+  const handleKey = useEffectEvent((event: KeyboardEvent) => {
+    if (!currentPuzzle || !shouldHandleGameKey(event)) return;
+    const action = getGameKeyboardAction(event.key, {
+      isAnswerVisible: revealed,
+      isComplete: complete,
+      isSettingsOpen: settingsOpen,
+    });
+    if (!action || complete) return;
+    event.preventDefault();
+    switch (action) {
+      case "close-settings":
+        setSettingsOpen(false);
+        break;
+      case "hide-clues":
+        setFace("clue");
+        break;
+      case "toggle-answer":
+        toggleAnswer();
+        break;
+      case "next":
+        goTo(currentIndex + 1);
+        break;
+      case "previous":
+        goTo(currentIndex - 1);
+        break;
+      case "hint":
+        toggleHint();
+        break;
+      case "shuffle":
+        shuffle();
+        break;
+      case "restart":
+        goTo(0);
+        break;
+      case "fullscreen":
+        void screen.toggleFullscreenMode();
+        break;
     }
-
-    setIsHintVisible((isVisible) => !isVisible);
-  }, [isAnswerVisible]);
-
-  const completeCategory = useCallback(() => {
-    setIsComplete(true);
-    setIsAnswerVisible(false);
-    setIsHintVisible(false);
-    setIsSettingsOpen(false);
-    stopTimer();
-  }, [stopTimer]);
-
-  const goToNextPuzzle = useCallback(() => {
-    if (isLastPuzzle) {
-      completeCategory();
-      return;
-    }
-
-    setCurrentIndex((index) => Math.min(index + 1, puzzles.length - 1));
-    setIsComplete(false);
-    resetPuzzleState();
-  }, [completeCategory, isLastPuzzle, puzzles.length, resetPuzzleState]);
-
-  const goToPreviousPuzzle = useCallback(() => {
-    setCurrentIndex((index) => Math.max(index - 1, 0));
-    setIsComplete(false);
-    resetPuzzleState();
-  }, [resetPuzzleState]);
-
-  const shufflePuzzles = useCallback(() => {
-    setPuzzles((currentPuzzles) => getRandomizedPuzzles(currentPuzzles));
-    setCurrentIndex(0);
-    setIsComplete(false);
-    resetPuzzleState();
-  }, [resetPuzzleState]);
-
-  const restartCategory = useCallback(() => {
-    setCurrentIndex(0);
-    setIsComplete(false);
-    resetPuzzleState();
-  }, [resetPuzzleState]);
-
-  const startNextRound = useCallback(() => {
-    setPuzzles(preparePuzzleDeck());
-    setCurrentIndex(0);
-    setIsComplete(false);
-    resetPuzzleState();
-  }, [preparePuzzleDeck, resetPuzzleState]);
-
-  const changeTimer = useCallback(
-    (duration: number) => {
-      applyTimerDuration(duration, isAnswerVisible || isComplete);
-    },
-    [applyTimerDuration, isAnswerVisible, isComplete],
-  );
+  });
 
   useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (isEditableTarget(event.target)) {
-        return;
-      }
-
-      const action = getGameKeyboardAction(event.key, {
-        isAnswerVisible,
-        isComplete,
-        isSettingsOpen,
-      });
-
-      if (!action) {
-        return;
-      }
-
-      event.preventDefault();
-
-      switch (action) {
-        case "close-settings":
-          setIsSettingsOpen(false);
-          return;
-        case "hide-clues":
-          setIsHintVisible(false);
-          setIsAnswerVisible(false);
-          return;
-        case "toggle-answer":
-          if (isAnswerVisible) {
-            hideAnswer();
-            return;
-          }
-
-          showAnswer();
-          return;
-        case "next":
-          goToNextPuzzle();
-          return;
-        case "previous":
-          goToPreviousPuzzle();
-          return;
-        case "hint":
-          toggleHint();
-          return;
-        case "shuffle":
-          shufflePuzzles();
-          return;
-        case "restart":
-          restartCategory();
-          return;
-        case "fullscreen":
-          void toggleFullscreenMode();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-    };
-  }, [
-    goToNextPuzzle,
-    goToPreviousPuzzle,
-    hideAnswer,
-    isAnswerVisible,
-    isComplete,
-    isSettingsOpen,
-    restartCategory,
-    showAnswer,
-    shufflePuzzles,
-    toggleFullscreenMode,
-    toggleHint,
-  ]);
+    const listener = (event: KeyboardEvent) => handleKey(event);
+    window.addEventListener("keydown", listener);
+    return () => window.removeEventListener("keydown", listener);
+  }, []);
 
   if (!currentPuzzle) {
     return (
-      <section className="flex flex-1 items-center justify-center bg-[radial-gradient(circle_at_top_right,rgba(255,202,66,0.28),transparent_24rem),linear-gradient(145deg,#fffaf0,#eef8f2)] px-5 py-12 text-[#17324d]">
-        <p className="text-lg font-black">Preparing shuffled deck...</p>
+      <section data-game="" className={styles.loading} role="status">
+        Dealing clues…
       </section>
     );
   }
 
-  const answerCategoryName =
-    categoryNamesById.get(currentPuzzle.categoryId) ?? category.name;
-
-  if (isComplete) {
+  if (complete) {
     return (
-      <section className="flex flex-1 items-center bg-[radial-gradient(circle_at_top_right,rgba(255,202,66,0.28),transparent_24rem),linear-gradient(145deg,#fffaf0,#eef8f2)] px-5 py-12 text-[#17324d] sm:px-6 lg:px-8">
-        <div
-          className={cx(
-            "mx-auto w-full max-w-3xl p-7 text-center",
-            gameCardClassName,
-          )}
-        >
-          <p className="text-sm font-black uppercase tracking-normal text-[#00778d]">
-            Category complete
-          </p>
-          <h1 className="mt-3 text-4xl font-black tracking-normal [overflow-wrap:anywhere] sm:text-5xl">
-            You finished {category.name}
+      <section data-game="" className={styles.end}>
+        <div className={styles.celebration}>
+          <span className={styles.trophy} aria-hidden="true">
+            <Emoji value="🏆" />
+          </span>
+          <p className={styles.kicker}>Category complete</p>
+          <h1
+            tabIndex={-1}
+            ref={(heading) => {
+              heading?.focus({ preventScroll: true });
+            }}
+          >
+            You finished <EmojiText text={category.name} />
           </h1>
-          <p className="mt-4 text-lg font-medium leading-8 text-[#435762]">
-            {puzzles.length} Guessmoji cards played.
+          <p>
+            {puzzles.length} Guessmoji {puzzles.length === 1 ? "card" : "cards"}{" "}
+            played.
           </p>
-          <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
+          <div className={styles.endButtons}>
             <button
               type="button"
-              onClick={startNextRound}
-              className={cx(primaryPillActionClassName, "px-7")}
+              className="button button-yellow"
+              onClick={() => {
+                setPuzzles(deal());
+                goTo(0);
+              }}
             >
+              <Icon name="restart" />
               Play Again
             </button>
             <Link
+              className="button button-mint"
               href={returnHref}
-              className="inline-flex min-h-14 items-center justify-center rounded-full border-2 border-transparent bg-[#17324d] px-7 py-3 text-lg font-black text-white shadow-[0_5px_0_rgba(23,50,77,0.25)] transition hover:-translate-y-0.5 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#8bc9c3]"
+              prefetch={false}
             >
               {returnLabel}
             </Link>
           </div>
         </div>
+        <div className={styles.endSound}>
+          <SoundButton audio={audio} />
+        </div>
       </section>
     );
   }
 
+  const answerCategory = revealed
+    ? (categories.find((item) => item.id === currentPuzzle.categoryId)?.name ??
+      category.name)
+    : "";
+  const timerAction = !timeRemaining
+    ? "Restart timer"
+    : paused
+      ? "Resume timer"
+      : "Pause timer";
+  const fullscreenAction = screen.isFullscreen
+    ? "Exit Fullscreen"
+    : "Fullscreen";
   return (
-    <section className="flex flex-1 flex-col bg-[radial-gradient(circle_at_top_right,rgba(255,202,66,0.28),transparent_24rem),linear-gradient(145deg,#fffaf0,#eef8f2)] px-4 py-5 text-[#17324d] print:bg-white print:text-black sm:px-6 lg:px-8">
-      <div className="mx-auto flex w-full max-w-7xl flex-1 flex-col gap-5">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <p className="text-sm font-black uppercase tracking-normal text-[#00778d] [overflow-wrap:anywhere]">
-              {category.name}
-            </p>
-            <h1 className="mt-1 text-2xl font-black tracking-normal sm:text-3xl">
-              {isAnswerVisible ? "Answer revealed" : "Guess the answer"}
-            </h1>
-          </div>
-          <div
-            className="flex flex-wrap items-center gap-3"
-            data-print-hidden="true"
+    <section data-game="" className={styles.board}>
+      <div className={styles.round}>
+        <div className={styles.bar}>
+          <Link
+            href={returnHref}
+            prefetch={false}
+            className={styles.tool}
+            title={exitLabel}
           >
-            <ProgressIndicator
-              currentIndex={currentIndex}
-              total={puzzles.length}
-            />
+            <Icon name="arrow-left" size={23} />
+            <span className="sr-only">{exitLabel}</span>
+          </Link>
+          <h1>
+            <span aria-hidden="true">
+              <Emoji value={category.icon ?? "🃏"} />
+            </span>
+            <span>
+              <EmojiText text={category.name} />
+            </span>
+          </h1>
+          <ProgressIndicator
+            currentIndex={currentIndex}
+            total={puzzles.length}
+          />
+          <div className={styles.tools} data-print-hidden="true">
             {timerDuration > 0 && (
-              <p
-                className="inline-flex min-h-12 items-center justify-center rounded-full border-2 border-[#f0cf74] bg-[#fff6d8] px-5 py-2 text-lg font-black text-[#17324d] shadow-[0_3px_0_#f0cf74]"
-                aria-live="polite"
+              <button
+                type="button"
+                className={styles.timer}
+                disabled={revealed}
+                title={timerAction}
+                aria-label={revealed ? "Timer stopped" : timerAction}
+                data-urgent={timeRemaining <= 3 && !paused}
+                onClick={timer.toggleTimer}
               >
-                {timeRemaining}s
-              </p>
+                <Icon
+                  name={!timeRemaining ? "restart" : paused ? "play" : "pause"}
+                  size={16}
+                />
+                <span role="timer">{timeRemaining}s</span>
+              </button>
+            )}
+            <SoundButton audio={audio} />
+            {screen.available && (
+              <button
+                type="button"
+                className={styles.tool + " " + styles.fullscreen}
+                aria-label={fullscreenAction}
+                title={fullscreenAction}
+                onClick={screen.toggleFullscreenMode}
+              >
+                <Icon
+                  name={screen.isFullscreen ? "collapse" : "expand"}
+                  size={21}
+                />
+              </button>
             )}
             <button
               type="button"
-              onClick={() => setIsSettingsOpen(true)}
-              className="grid size-12 place-items-center rounded-full border-2 border-[#8bc9c3] bg-[#e1f5ef] text-2xl text-[#17324d] shadow-[0_3px_0_#a7d7d1] transition hover:-translate-y-0.5 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#8bc9c3]"
+              className={styles.tool}
+              onClick={() => setSettingsOpen(true)}
               aria-label="Open game settings"
+              title="Game settings"
             >
-              ⚙
+              <Icon name="settings" size={23} />
             </button>
           </div>
         </div>
 
-        <div className="flex flex-1 flex-col justify-center gap-5">
-          <div
-            className={cx(
-              "flex min-h-[22rem] flex-col items-center justify-center p-6 print:border-slate-300 sm:min-h-[28rem]",
-              gameCardClassName,
-            )}
-          >
-            <EmojiClue
-              emojis={currentPuzzle.emojis}
-              minFontSize={minEmojiFontSize}
-            />
+        <div className={styles.card} data-face={face} key={currentPuzzle.id}>
+          <div className={styles.cardBody}>
+            <div className={styles.clue}>
+              {!revealed && <p className={styles.kicker}>Guess the answer</p>}
+              <EmojiClue
+                emojis={currentPuzzle.emojis}
+                minFontSize={minEmojiFontSize}
+              />
+            </div>
+            <div
+              aria-live="polite"
+              aria-atomic="true"
+              className={styles.details}
+            >
+              <AnswerReveal
+                puzzle={currentPuzzle}
+                categoryName={answerCategory}
+                isAnswerVisible={revealed}
+                isHintVisible={hint}
+              />
+            </div>
           </div>
-
-          <AnswerReveal
-            categoryName={answerCategoryName}
-            isAnswerVisible={isAnswerVisible}
-            isHintVisible={isHintVisible}
-            puzzle={currentPuzzle}
-          />
         </div>
 
+        <div className={styles.host} data-print-hidden="true">
+          {screen.denied && !settingsOpen && (
+            <p role="status">Your browser couldn’t switch fullscreen mode.</p>
+          )}
+          {timerDuration > 0 && !timeRemaining && !revealed && (
+            <p role="status">Time’s up!</p>
+          )}
+          <div className={styles.actions}>
+            {revealed ? (
+              <button
+                type="button"
+                className="button button-mint"
+                onClick={toggleAnswer}
+              >
+                <Icon name="eye-off" size={22} />
+                Hide answer
+              </button>
+            ) : (
+              currentPuzzle.hint && (
+                <button
+                  type="button"
+                  className="button button-mint"
+                  onClick={toggleHint}
+                  aria-pressed={hint}
+                >
+                  <Icon name="bulb" size={22} />
+                  {hint ? "Hide Hint" : "Hint"}
+                </button>
+              )
+            )}
+            <button
+              type="button"
+              className="button button-yellow"
+              onClick={revealed ? () => goTo(currentIndex + 1) : toggleAnswer}
+            >
+              {revealed ? (
+                <>
+                  {isLast ? "Finish" : "Next"}
+                  <Icon name={isLast ? "check" : "arrow-right"} size={24} />
+                </>
+              ) : (
+                <>
+                  <Icon name="eye" size={24} />
+                  Reveal
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+      </div>
+      {settingsOpen && (
         <GameControls
           returnHref={returnHref}
-          returnLabel={
-            returnHref === "/categories" ? "Back to Categories" : returnLabel
-          }
-          canGoPrevious={currentIndex > 0}
-          hasHint={Boolean(currentPuzzle.hint)}
-          isAnswerVisible={isAnswerVisible}
-          isFullscreen={isFullscreen}
-          isHintVisible={isHintVisible}
-          isSettingsOpen={isSettingsOpen}
-          nextLabel={isLastPuzzle ? "Finish" : "Next"}
-          onCloseSettings={closeSettings}
-          onHint={toggleHint}
-          onNext={goToNextPuzzle}
-          onPrevious={goToPreviousPuzzle}
-          onRestart={restartCategory}
-          onRevealAnswer={showAnswer}
-          onShuffle={shufflePuzzles}
-          onTimerChange={changeTimer}
-          onToggleFullscreen={toggleFullscreenMode}
+          returnLabel={exitLabel}
           timerDuration={timerDuration}
-          timeRemaining={timeRemaining}
+          audio={audio}
+          screen={screen}
+          canGoPrevious={currentIndex > 0}
+          onPrevious={() => goTo(currentIndex - 1)}
+          onShuffle={shuffle}
+          onRestart={() => goTo(0)}
+          onTimerChange={(seconds) => timer.changeTimer(seconds, revealed)}
+          onClose={() => setSettingsOpen(false)}
         />
-      </div>
+      )}
     </section>
   );
-}
-
-function isEditableTarget(target: EventTarget | null) {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-
-  return Boolean(
-    target.closest("input, textarea, select, [contenteditable='true']"),
-  );
-}
-
-function getInitialSessionPuzzles(
-  puzzlesToPlay: readonly Puzzle[],
-  sessionPuzzleCount?: number,
-) {
-  return puzzlesToPlay.slice(0, sessionPuzzleCount ?? puzzlesToPlay.length);
-}
-
-function getBrowserStorage(): Storage | undefined {
-  if (typeof window === "undefined") {
-    return undefined;
-  }
-
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
 }

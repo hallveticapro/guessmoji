@@ -53,8 +53,11 @@ export default async function PlayPage({ params }: PlayPageProps) {
 
   return (
     <GameBoard
+      key={category.id}
       category={category}
-      categories={getAllCategories()}
+      categories={category.id === "random-mix"
+        ? getAllCategories().map(({ id, name }) => ({ id, name }))
+        : []}
       initialPuzzles={puzzles}
       sessionPuzzleCount={
         category.id === "random-mix"

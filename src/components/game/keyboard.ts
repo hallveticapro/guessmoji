@@ -23,7 +23,7 @@ export function getGameKeyboardAction(
     return isSettingsOpen ? "close-settings" : "hide-clues";
   }
 
-  if (isComplete) {
+  if (isComplete || isSettingsOpen) {
     return null;
   }
 
@@ -58,4 +58,29 @@ export function getGameKeyboardAction(
   }
 
   return null;
+}
+
+export function shouldHandleGameKey(event: KeyboardEvent) {
+  if (
+    event.defaultPrevented ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.isComposing ||
+    event.repeat
+  )
+    return false;
+  if (document.querySelector('dialog[open], [aria-modal="true"]')) return false;
+  const target = event.target;
+  if (!(target instanceof Element)) return true;
+  if (
+    target.closest(
+      'input, select, textarea, [contenteditable]:not([contenteditable="false"])',
+    )
+  )
+    return false;
+  return (
+    event.key !== " " ||
+    !target.closest('a[href], button, summary, [role="button"]')
+  );
 }

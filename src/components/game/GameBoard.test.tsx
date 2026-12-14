@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { act } from "react";
+import { act, StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GameBoard } from "@/components/game/GameBoard";
@@ -186,7 +186,7 @@ describe("GameBoard", () => {
       });
 
       const timerBeforeTick = readDisplayedTimer(container);
-      expect(timerBeforeTick).not.toBeNull();
+      expect(timerBeforeTick).toBe("45s");
 
       await act(async () => {
         vi.advanceTimersByTime(1000);
@@ -427,6 +427,218 @@ describe("GameBoard", () => {
       container.remove();
     }
   });
+  it("preserves fractional seconds through pause, settings and resume and never reveals on expiry", async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem("guessmoji:timerSeconds", "5");
+    const { container, root } = renderGameBoard(categories[0], sourcePuzzles);
+    const advance = (ms: number) =>
+      act(async () => {
+        vi.advanceTimersByTime(ms);
+      });
+    const click = (label: string) =>
+      act(async () => {
+        clickButton(container, label);
+      });
+    try {
+      await flushFakeEffects();
+      await advance(1420);
+      expect(readDisplayedTimer(container)).toBe("4s");
+      await click("Pause timer");
+      await advance(6000);
+      expect(readDisplayedTimer(container)).toBe("4s");
+      await click("Resume timer");
+      await advance(579);
+      expect(readDisplayedTimer(container)).toBe("4s");
+      await click("Open game settings");
+      await advance(5000);
+      expect(readDisplayedTimer(container)).toBe("4s");
+      await click("Close settings");
+      await advance(1);
+      expect(readDisplayedTimer(container)).toBe("3s");
+      await advance(3000);
+      expect(readDisplayedTimer(container)).toBe("0s");
+      expect(container.textContent).toContain("Time’s up!");
+      expect(container.textContent).not.toContain("Source answer");
+      await click("Restart timer");
+      expect(readDisplayedTimer(container)).toBe("5s");
+      await advance(1000);
+      await click("Reveal");
+      await advance(2000);
+      expect(readDisplayedTimer(container)).toBe("4s");
+      await click("Hide answer");
+      await advance(2000);
+      expect(readDisplayedTimer(container)).toBe("4s");
+      await click("Reveal");
+      await click("Next");
+      expect(readDisplayedTimer(container)).toBe("5s");
+      await click("Open game settings");
+      await click("Off");
+      expect(readDisplayedTimer(container)).toBeUndefined();
+      expect(window.localStorage.getItem("guessmoji:timerSeconds")).toBe("0");
+    } finally {
+      await unmountGameBoard(root, container);
+      vi.useRealTimers();
+    }
+  });
+
+  it("catches up after a delayed tick and cancels the old clock on restart", async () => {
+    vi.useFakeTimers();
+    const now = vi.spyOn(performance, "now").mockReturnValue(250);
+    window.localStorage.setItem("guessmoji:timerSeconds", "30");
+    const { container, root } = renderGameBoard(categories[0], sourcePuzzles);
+    try {
+      await flushFakeEffects();
+      now.mockReturnValue(18_750);
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(readDisplayedTimer(container)).toBe("12s");
+      await act(async () => {
+        window.dispatchEvent(new KeyboardEvent("keydown", { key: "r" }));
+      });
+      expect(readDisplayedTimer(container)).toBe("30s");
+      now.mockReturnValue(31_000);
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      expect(readDisplayedTimer(container)).toBe("18s");
+    } finally {
+      await unmountGameBoard(root, container);
+      now.mockRestore();
+      vi.useRealTimers();
+    }
+  });
+
+  it("respects browser shortcuts, focus, composition and the active modal", async () => {
+    const { container, root } = renderGameBoard(categories[0], sourcePuzzles);
+    const key = async (
+      key: string,
+      options: KeyboardEventInit = {},
+      target: EventTarget = window,
+    ) => {
+      const event = new KeyboardEvent("keydown", {
+        key,
+        bubbles: true,
+        cancelable: true,
+        ...options,
+      });
+      await act(async () => {
+        target.dispatchEvent(event);
+      });
+      return event.defaultPrevented;
+    };
+    try {
+      await flushEffects();
+      for (const options of [
+        { ctrlKey: true },
+        { altKey: true },
+        { metaKey: true },
+        { isComposing: true },
+        { repeat: true },
+      ]) {
+        expect(await key("ArrowRight", options)).toBe(false);
+      }
+      expect(await key(" ", {}, container.querySelector("button")!)).toBe(
+        false,
+      );
+      expect(container.textContent).not.toContain("Source answer");
+      const opener = container.querySelector<HTMLButtonElement>(
+        'button[aria-label="Open game settings"]',
+      )!;
+      opener.focus();
+      await act(async () => {
+        opener.click();
+      });
+      const input =
+        container.querySelector<HTMLInputElement>("#timer-seconds")!;
+      expect(document.activeElement?.getAttribute("aria-label")).toBe(
+        "Close settings",
+      );
+      expect(await key("ArrowRight", {}, input)).toBe(false);
+      expect(await key(" ")).toBe(false);
+      expect(await key("h")).toBe(false);
+      expect(container.textContent).not.toContain(puzzle.hint);
+      expect(await key("Escape", {}, input)).toBe(true);
+      expect(container.querySelector("dialog")).toBeNull();
+      expect(document.activeElement).toBe(opener);
+      expect(container.textContent).toContain("1 / 10");
+      expect(await key("h")).toBe(true);
+      expect(container.textContent).toContain(puzzle.hint);
+      expect(await key(" ")).toBe(true);
+      expect(container.textContent).toContain("Source answer 1");
+      expect(container.textContent).not.toContain(puzzle.hint);
+      expect(await key("Escape")).toBe(true);
+      expect(container.textContent).not.toContain("Source answer");
+      await key("ArrowRight");
+      expect(container.textContent).toContain("2 / 10");
+      await key("ArrowLeft");
+      expect(container.textContent).toContain("1 / 10");
+    } finally {
+      await unmountGameBoard(root, container);
+    }
+  });
+
+  it("syncs browser fullscreen state and reports denied requests without losing the round", async () => {
+    const request = vi.fn().mockRejectedValue(new Error("Denied"));
+    Object.defineProperty(document, "fullscreenEnabled", {
+      configurable: true,
+      value: true,
+    });
+    Object.defineProperty(document.documentElement, "requestFullscreen", {
+      configurable: true,
+      value: request,
+    });
+    const { container, root } = renderGameBoard(categories[0], sourcePuzzles);
+    try {
+      await flushEffects();
+      await act(async () => {
+        clickButton(container, "Fullscreen");
+      });
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(container.textContent).toContain("couldn’t switch fullscreen");
+      Object.defineProperty(document, "fullscreenElement", {
+        configurable: true,
+        value: document.documentElement,
+      });
+      await act(async () => {
+        document.dispatchEvent(new Event("fullscreenchange"));
+      });
+      expect(
+        container.querySelector('[aria-label="Exit Fullscreen"]'),
+      ).toBeTruthy();
+      expect(container.textContent).not.toContain("couldn’t switch fullscreen");
+      expect(container.textContent).toContain("1 / 10");
+    } finally {
+      await unmountGameBoard(root, container);
+      Reflect.deleteProperty(document, "fullscreenEnabled");
+      Reflect.deleteProperty(document, "fullscreenElement");
+      Reflect.deleteProperty(document.documentElement, "requestFullscreen");
+    }
+  });
+
+  it("deals exactly once across the Strict Mode mount replay", async () => {
+    const container = document.createElement("div");
+    document.body.append(container);
+    const root = createRoot(container);
+    try {
+      await act(async () => {
+        root.render(
+          <StrictMode>
+            <GameBoard
+              category={categories[0]}
+              categories={categories}
+              initialPuzzles={sourcePuzzles}
+            />
+          </StrictMode>,
+        );
+      });
+      await flushEffects();
+      expect(readStoredCategoryIds("pixar")).toHaveLength(10);
+      expect(container.textContent).toContain("1 / 10");
+    } finally {
+      await unmountGameBoard(root, container);
+    }
+  });
 });
 
 function renderGameBoard(
@@ -478,9 +690,7 @@ function readStoredCategoryIds(categoryId: string) {
 }
 
 function readDisplayedTimer(container: HTMLElement) {
-  return Array.from(container.querySelectorAll("p"))
-    .find((candidate) => /^\d+s$/.test(candidate.textContent?.trim() ?? ""))
-    ?.textContent?.trim();
+  return container.querySelector('[role="timer"]')?.textContent?.trim();
 }
 
 async function flushEffects() {
