@@ -89,3 +89,4 @@
 2026-12-13 19:56: Updated Next, React and build dependencies, added response headers and prepared licensed Twemoji artwork at build time.
 2026-12-13 19:56: Added the illustrated home screen, shared navigation, local variable fonts and one-line color clues for devices without emoji fonts.
 2026-12-13 19:56: Made all categories searchable by name and topic, with a direct Random Mix start and compact last-played controls.
+2026-12-13 19:56: Added Studio card search, duplication, emoji selection, validation links and tests for saved custom games and both exits.
