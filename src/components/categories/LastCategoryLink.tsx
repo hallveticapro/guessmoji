@@ -2,6 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import { Icon } from "@/components/ui/Icon";
+import { Emoji } from "@/components/ui/Emoji";
+import styles from "./categories.module.css";
 import type { Category } from "@/types/puzzle";
 import { LAST_CATEGORY_SLUG_KEY, resolveLastCategory } from "./last-category";
 
@@ -41,20 +44,20 @@ export function LastCategoryLink({ categories }: LastCategoryLinkProps) {
   }
 
   return (
-    <div className="mt-8 flex flex-col gap-4 border-l-4 border-amber-400 bg-white px-5 py-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
-      <div>
-        <p className="text-sm font-black uppercase tracking-normal text-amber-700">
-          Last played
-        </p>
-        <p className="mt-1 text-xl font-black text-slate-950">
-          {lastCategory.name}
-        </p>
+    <div className={styles.lastPlayed}>
+      <span className={styles.lastArt} aria-hidden="true">
+        <Emoji value={lastCategory.icon ?? "🧩"} />
+      </span>
+      <div className={styles.lastCopy}>
+        <p>Last played</p>
+        <strong>{lastCategory.name}</strong>
       </div>
       <Link
         href={`/play/${lastCategory.slug}`}
-        className="inline-flex min-h-12 items-center justify-center rounded-full bg-amber-300 px-5 py-3 text-base font-black text-slate-950 transition hover:bg-amber-200 focus-visible:outline-3 focus-visible:outline-offset-4 focus-visible:outline-amber-400"
+        prefetch={false}
+        className={styles.lastAction}
       >
-        Continue Category
+        Play another round <Icon name="arrow-right" size={18} />
       </Link>
     </div>
   );
