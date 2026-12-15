@@ -254,6 +254,14 @@ test("a scrolled custom hint reveals the start of the answer and supports the ke
   await expect
     .poll(() => region.evaluate((el) => el.scrollTop))
     .toBeGreaterThan(0);
+  await page.setViewportSize({ width: 568, height: 320 });
+  const clue = region.locator(".emoji-clue");
+  for (const end of [false, true]) {
+    await region.evaluate((el, bottom) => {
+      el.scrollTop = bottom ? el.scrollHeight : 0;
+    }, end);
+    await expect(clue).toBeInViewport({ ratio: 0.98 });
+  }
   await page.keyboard.press("Escape");
   await expect(scrollable).toHaveAttribute("data-face", "clue");
   await expect(button(page, "Reveal")).toBeVisible();

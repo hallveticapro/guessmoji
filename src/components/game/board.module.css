@@ -237,8 +237,13 @@
   .tool, .timer { width: 40px; height: 40px; }
   .timer { width: auto; }
   .cardBody { padding: 12px 18px; }
-  .card[data-face="answer"] .cardBody { flex-direction: row; gap: 2vw; }
-  .card[data-face="answer"] .clue { width: 34%; flex-shrink: 0; --clue-max: 18dvh; }
+  .card[data-face="answer"] .cardBody { flex-direction: row; flex-shrink: 0; gap: 2vw; min-height: 100%; }
+  .card[data-face="answer"] .clue {
+    --clue-max: 18dvh;
+    position: sticky; top: calc(50% - var(--clue-max) / 2);
+    display: grid; align-content: center; min-height: var(--clue-max);
+    align-self: flex-start; width: 34%; flex-shrink: 0;
+  }
   .card[data-face="hint"] .kicker { display: none; }
   .hint { font-size: 1rem; margin-top: 10px; padding-block: 6px; }
   .answer { margin-top: 0; }
