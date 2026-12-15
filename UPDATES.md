@@ -105,3 +105,4 @@
 2026-12-14 19:14: Show the remaining fresh clues after a round and keep replay working when local history cannot be saved.
 2026-12-14 19:19: Prevent a reduced-motion layout jump, enlarge clues on projectors and clarify the built-in and custom game instructions.
 2026-12-14 19:21: Prevent a saved timer from restarting on a fast reveal and keep the host controls in place at startup.
+2026-12-14 19:21: Group the words between emoji and check every built-in clue and reveal against bundled artwork.

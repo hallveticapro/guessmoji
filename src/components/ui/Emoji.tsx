@@ -1,9 +1,9 @@
 "use client";
 
 import Image from "next/image";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { splitSymbols } from "@/lib/emoji";
-import { emojiFile } from "./emoji-file";
+import { emojiFile, hasEmoji } from "./emoji-file";
 
 export function Emoji({
   value,
@@ -48,13 +48,19 @@ export function Emoji({
 }
 
 export function EmojiText({ text }: { text: string }) {
-  if (!/[\p{Extended_Pictographic}\p{Emoji_Presentation}\u20e3▦]/u.test(text))
-    return <>{text}</>;
-  return (
-    <>
-      {splitSymbols(text).map((segment, index) =>
-        emojiFile(segment) ? <Emoji key={index} value={segment} /> : segment,
-      )}
-    </>
-  );
+  if (!hasEmoji(text)) return text;
+
+  const parts: ReactNode[] = [];
+  let words = "";
+  for (const symbol of splitSymbols(text)) {
+    if (hasEmoji(symbol)) {
+      if (words) parts.push(words);
+      words = "";
+      parts.push(<Emoji key={parts.length} value={symbol} />);
+    } else {
+      words += symbol;
+    }
+  }
+  if (words) parts.push(words);
+  return parts;
 }
