@@ -105,7 +105,15 @@ function parseCard(value: unknown, index: number): CustomCard {
   };
 }
 
+// Only snapshots we validated and froze can reuse their serialized cards.
+const encodedPacks = new WeakMap<object, string>();
+
+function isSnapshot(value: unknown): value is CustomPack {
+  return typeof value === "object" && value !== null && encodedPacks.has(value);
+}
+
 function parsePack(value: unknown): CustomPack {
+  if (isSnapshot(value)) return value;
   const row = object(value, "Pack");
   if (!Array.isArray(row.cards) || row.cards.length > MAX_CARDS)
     throw new Error(`A pack must contain at most ${MAX_CARDS} cards.`);
@@ -250,12 +258,24 @@ export function serializePackLibrary(packs: CustomPack[]): string {
   return preparePackLibrary(packs).serialized;
 }
 
+function encodeSnapshot(pack: CustomPack): string {
+  const cached = encodedPacks.get(pack);
+  if (cached) return cached;
+  const json = JSON.stringify(pack);
+  pack.cards.forEach(Object.freeze);
+  Object.freeze(pack.cards);
+  Object.freeze(pack);
+  encodedPacks.set(pack, json);
+  return json;
+}
+
 export function preparePackLibrary(packs: CustomPack[]): {
   packs: CustomPack[];
   serialized: string;
 } {
   const safePacks = parseLibraryPacks(packs);
-  const serialized = JSON.stringify({ version: VERSION, packs: safePacks });
+  const fragments = safePacks.map(encodeSnapshot);
+  const serialized = `{"version":${VERSION},"packs":[${fragments.join(",")}]}`;
   if (exceedsByteLimit(serialized, MAX_LIBRARY_BYTES))
     throw new Error("The saved library is too large.");
   return { packs: safePacks, serialized };

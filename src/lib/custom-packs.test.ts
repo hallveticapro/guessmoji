@@ -54,6 +54,73 @@ describe("custom pack files", () => {
     expect(Object.keys(prepared.packs[0])).not.toContain("extra");
   });
 
+  it("serializes repeated library edits exactly like a fresh v1 snapshot", () => {
+    const original = Array.from({ length: 6 }, (_, i) => ({
+      ...example(),
+      name: "Pack " + i,
+      description: '"}],\n\u0000\t\\🪐',
+    }));
+    let previous = preparePackLibrary(original);
+    for (let i = 0; i < 80; i++) {
+      const order = [...previous.packs.slice(1), previous.packs[0]];
+      if (i % 5 === 0) order.reverse();
+      const index = i % order.length;
+      order[index] = {
+        ...order[index],
+        name: "Round " + i,
+        cards: [{ ...order[index].cards[0], answer: '" x ' + i + "🌟" }],
+      };
+      const next = preparePackLibrary(order);
+      expect(next.serialized).toBe(
+        JSON.stringify({ version: 1, packs: order }),
+      );
+      expect(readPackLibrary(next.serialized)).toEqual(order);
+      expect(readPackLibrary(previous.serialized)).toEqual(previous.packs);
+      previous = next;
+    }
+    expect(() =>
+      preparePackLibrary([previous.packs[0], previous.packs[0]]),
+    ).toThrow(/unique/);
+    expect(preparePackLibrary([]).serialized).toBe('{"version":1,"packs":[]}');
+  });
+
+  it("keeps accepted card data immutable when another pack changes", () => {
+    const first = preparePackLibrary([example(), createEmptyPack()]);
+    expect(Reflect.set(first.packs[0], "name", "changed")).toBe(false);
+    expect(Reflect.set(first.packs[0].cards, "length", 0)).toBe(false);
+    expect(Reflect.set(first.packs[0].cards[0], "answer", "changed")).toBe(
+      false,
+    );
+    const second = preparePackLibrary([
+      first.packs[0],
+      { ...first.packs[1], name: "New words" },
+    ]);
+    const loaded = readPackLibrary(second.serialized);
+    expect(loaded[0]).toEqual(first.packs[0]);
+    expect(loaded[1].name).toBe("New words");
+  });
+
+  it("honors edits to a mutable source and rejects untrusted fields even when frozen", () => {
+    const source = example();
+    const first = preparePackLibrary([source]);
+    source.cards[0].answer = "Changed";
+    const second = preparePackLibrary([source]);
+    expect(readPackLibrary(first.serialized)[0].cards[0].answer).toBe(
+      "Camping",
+    );
+    expect(readPackLibrary(second.serialized)[0].cards[0].answer).toBe(
+      "Changed",
+    );
+    const frozen = Object.freeze({
+      ...source,
+      invalid: true,
+      toJSON: () => ({ name: "Bad data" }),
+    });
+    expect(preparePackLibrary([frozen]).serialized).toBe(second.serialized);
+    source.cards[0].answer = "a".repeat(PACK_LIMITS.answer + 1);
+    expect(() => preparePackLibrary([frozen])).toThrow(/answer/);
+  });
+
   it("rejects invalid edits and duplicate identities before serialization", () => {
     const pack = example();
     expect(() => serializePackLibrary([pack, pack])).toThrow(/unique/);

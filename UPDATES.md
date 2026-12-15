@@ -111,3 +111,4 @@
 2026-12-14 19:35: Protect a selection from cross-tab refresh while the host is replacing text. Bring untouched fields up to date on blur.
 2026-12-14 19:36: Reveal long answers at the top of the card and support keyboard scrolling through the explanation.
 2026-12-14 19:40: Keep the clue visible while the host scrolls a long explanation on a landscape phone.
+2026-12-14 19:41: Reuse verified, unchanged packs on save while preserving the v1 file format and synchronous persistence.
