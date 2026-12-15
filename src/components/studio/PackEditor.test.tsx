@@ -109,8 +109,10 @@ describe("custom pack editing", () => {
       const clue = container.querySelector<HTMLInputElement>(
         'input[aria-describedby~="clue-help"]',
       )!;
-      clue.focus();
-      await new Promise(requestAnimationFrame);
+      await act(async () => {
+        clue.focus();
+        await new Promise(requestAnimationFrame);
+      });
       expect(document.activeElement).toBe(clue);
     }
   });
@@ -165,8 +167,10 @@ describe("custom pack editing", () => {
     });
     expect(input.value).toBe("🚀🌤️🧩");
     expect(input.selectionStart).toBe("🚀".length);
-    input.setSelectionRange(0, 2);
-    await new Promise(requestAnimationFrame);
+    await act(async () => {
+      input.setSelectionRange(0, 2);
+      await new Promise(requestAnimationFrame);
+    });
     expect([input.selectionStart, input.selectionEnd]).toEqual([0, 2]);
     act(() => button("Add rocket emoji").click());
     expect(input.value).toBe("🚀🌤️🧩");

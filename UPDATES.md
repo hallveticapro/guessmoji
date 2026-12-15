@@ -125,3 +125,4 @@
 2026-12-14 20:37: Require explicit backup and import after a Studio editing conflict so a stale second tab cannot overwrite the final saved copy.
 2026-12-14 20:39: Update the host and contributor guides with sound, timer, backups, conflict recovery, Playwright checks, licenses and deployment by image digest.
 2026-12-14 20:55: Place Studio focus and emoji carets before the next frame to keep a newer field choice or selection intact.
+2026-12-14 21:02: Keep the Studio regression checks free of asynchronous React update warnings in the full suite.
