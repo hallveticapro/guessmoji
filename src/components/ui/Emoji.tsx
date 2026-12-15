@@ -5,6 +5,40 @@ import { type ReactNode, useState } from "react";
 import { splitSymbols } from "@/lib/emoji";
 import { emojiFile, hasEmoji } from "./emoji-file";
 
+function fitNativeClue(text: HTMLSpanElement | null) {
+  if (!text) return;
+  const fit = (width: number, height: number) => {
+    if (width > 0 && height > 0)
+      text.style.transform = `scale(${Math.min(1, height / width)})`;
+  };
+  if (typeof ResizeObserver === "undefined") {
+    fit(text.offsetWidth, text.offsetHeight);
+    return;
+  }
+  const observer = new ResizeObserver(([entry]) => {
+    const { width, height } = entry.contentRect;
+    fit(width, height);
+  });
+  observer.observe(text);
+  return () => observer.disconnect();
+}
+
+function NativeClue({
+  value,
+  pending = false,
+}: {
+  value: string;
+  pending?: boolean;
+}) {
+  return (
+    <span className={pending ? "native-clue emoji-placeholder" : "native-clue"}>
+      <span ref={fitNativeClue} data-emoji-fallback={pending ? undefined : ""}>
+        {value}
+      </span>
+    </span>
+  );
+}
+
 export function Emoji({
   value,
   className,
@@ -18,7 +52,9 @@ export function Emoji({
   const file = emojiFile(value);
   const pending = clue && image?.value !== value;
   if (!file || (image?.value === value && !image.loaded))
-    return (
+    return clue ? (
+      <NativeClue value={value} />
+    ) : (
       <span className={className} data-emoji-fallback="">
         {value}
       </span>
@@ -36,7 +72,11 @@ export function Emoji({
         flexShrink: 0,
       }}
     >
-      <span className={pending ? "emoji-placeholder" : "sr-only"}>{value}</span>
+      {pending ? (
+        <NativeClue value={value} pending />
+      ) : (
+        <span className="sr-only">{value}</span>
+      )}
       <Image
         src={file}
         alt=""

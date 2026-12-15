@@ -120,3 +120,4 @@
 2026-12-14 20:10: Fit home controls on short screens, trim illustration downloads and add a matching vector icon and manifest colors.
 2026-12-14 20:10: Let hosts exit fullscreen after finishing and automatically leave presentation mode when returning to Categories.
 2026-12-14 20:13: Remove redundant comments after an independent check of the changed code and compiler output.
+2026-12-14 20:17: Fit joined emoji that expand into multiple native symbols, including when the browser cannot load clue artwork.

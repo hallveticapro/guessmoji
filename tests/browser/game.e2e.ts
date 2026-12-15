@@ -469,3 +469,77 @@ test("presentation mode stays with the board and can be exited after the last cl
   await expect(page.getByRole("searchbox")).toBeVisible();
   await expect.poll(fullscreen).toBe(false);
 });
+
+test("native glyphs fit each clue slot when joined emoji artwork is unavailable", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  const family = "👨🏼‍👩🏿‍👦🏻‍👧🏾";
+  const clue = family + "🐈‍🐈".repeat(3);
+  await page.evaluate((emojis) => {
+    const card = {
+      id: "card",
+      emojis,
+      answer: "Hidden",
+      difficulty: "hard",
+      hint: "Try again",
+      explanation: "",
+    };
+    const pack = {
+      id: "joined",
+      name: "Joined emoji",
+      icon: "🌟",
+      description: "",
+      createdAt: 1,
+      updatedAt: 1,
+      cards: [card],
+    };
+    localStorage.setItem(
+      "guessmoji:customPacks",
+      JSON.stringify({ version: 1, packs: [pack] }),
+    );
+  }, clue);
+  await page.route("**/emoji/*.svg", (route) => route.abort());
+  await page.goto("/studio/play?id=joined");
+  await expect(button(page, "Reveal")).toBeVisible();
+  const symbols = page.locator(".clue-symbols");
+  await expect(symbols.locator("[data-emoji-fallback]")).toHaveCount(4);
+  await expect(symbols).toHaveText(clue);
+  for (const [width, height] of [
+    [320, 568],
+    [1280, 800],
+    [667, 375],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const state of ["clue", "hint", "answer"]) {
+      if (state !== "clue")
+        await button(page, state === "hint" ? "Hint" : "Reveal").click();
+      await expect(page.locator("[data-face]")).toHaveAttribute(
+        "data-face",
+        state,
+      );
+      await expect
+        .poll(() =>
+          symbols.evaluate((row) => {
+            const frame = row.closest("[data-face]")!;
+            if (frame.scrollWidth > frame.clientWidth + 1) return false;
+            const range = document.createRange();
+            return Array.from(row.children).every((slot) => {
+              const { left, right } = slot.getBoundingClientRect();
+              range.selectNodeContents(
+                slot.querySelector("[data-emoji-fallback]") ?? slot,
+              );
+              const ink = range.getBoundingClientRect();
+              return (
+                ink.width > 0 && ink.left >= left - 1 && ink.right <= right + 1
+              );
+            });
+          }),
+        )
+        .toBe(true);
+    }
+    await page.keyboard.press("Escape");
+  }
+});
