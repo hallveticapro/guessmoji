@@ -166,3 +166,30 @@ test("mute remembers the chosen level and channels through a reload", async ({
   await expect(music).toHaveAttribute("aria-checked", "true");
   await expect(effects).toHaveAttribute("aria-checked", "false");
 });
+
+test("reduced motion reveals the answer at its final size on the first frame", async ({
+  page,
+}) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/play/books");
+  await button(page, "Hint").click();
+  const result = await button(page, "Reveal").evaluate(
+    (button: HTMLButtonElement) => {
+      const card = document.querySelector<HTMLElement>("[data-face]")!;
+      return new Promise((resolve) => {
+        const observer = new MutationObserver(() => {
+          observer.disconnect();
+          resolve({
+            face: card.dataset.face,
+            animations: card.getAnimations({ subtree: true }).length,
+            overflow: Math.max(0, card.scrollHeight - card.clientHeight),
+          });
+        });
+        observer.observe(card, { attributeFilter: ["data-face"] });
+        button.click();
+      });
+    },
+  );
+  expect(result).toEqual({ face: "answer", animations: 0, overflow: 0 });
+});

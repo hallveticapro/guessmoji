@@ -59,7 +59,7 @@
   overflow: auto; overscroll-behavior: contain; scrollbar-color: #89c7bc transparent;
   animation: deal .22s ease-out;
 }
-@keyframes deal { from { transform: translateY(6px) scale(.985); } }
+@keyframes deal { from { transform: translateY(9px) scale(.98); } }
 .cardBody {
   display: flex; flex-direction: column; align-items: center;
   width: 100%; padding: clamp(16px, 4dvh, 60px) clamp(12px, 4.2vw, 70px);
@@ -156,6 +156,11 @@
   animation: celebrate .48s cubic-bezier(.2, .9, .38, 1.32); }
 @keyframes celebrate { from { opacity: 0; transform: rotate(-10deg) scale(.6); } }
 .endButtons { margin-top: 32px; gap: 18px; justify-content: center; flex-wrap: wrap; }
+@media (min-width: 861px) and (min-height: 600px) {
+  .clue { --clue-max: min(31dvh, 280px); }
+  .card[data-face="hint"] .clue { --clue-max: min(23dvh, 206px); }
+  .trophy { width: min(54dvh, 465px); }
+}
 @media (max-width: 860px) {
   .board { padding-inline: 3.4vw; }
   .tools { gap: 7px; }

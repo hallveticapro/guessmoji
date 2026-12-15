@@ -105,7 +105,7 @@ main:focus { outline: none !important; }
   .site-nav a { padding:7px 5px; font-size:.8rem; }
 }
 @media (prefers-reduced-motion:reduce) {
-  *,*::before,*::after { animation-duration:.01ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; transition-duration:.01ms !important; }
+  *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
 }
 @media print {
   header,footer,[data-print-hidden="true"] { display:none !important; }

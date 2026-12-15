@@ -103,3 +103,4 @@
 2026-12-14 19:02: Deal only the needed portion of each shuffle and verify exact distribution and compatibility with full shuffles.
 2026-12-14 19:11: Refine the score, balance the countdown and celebration, eliminate audio pops and retain volume when muted.
 2026-12-14 19:14: Show the remaining fresh clues after a round and keep replay working when local history cannot be saved.
+2026-12-14 19:19: Prevent a reduced-motion layout jump, enlarge clues on projectors and clarify the built-in and custom game instructions.

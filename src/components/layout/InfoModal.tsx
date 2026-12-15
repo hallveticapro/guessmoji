@@ -72,17 +72,14 @@ export function InfoModal() {
               width={1733}
               height={907}
               sizes="(max-width: 672px) 95vw, 640px"
-              className="block w-full border-b-2 border-[#d5e4df] object-cover"
+              className="block h-auto w-full border-b-2 border-[#d5e4df] bg-white object-cover max-[440px]:pt-2 min-[441px]:aspect-[2.52/1]"
             />
 
             <div className="grid gap-5 p-5 sm:p-6">
               <section aria-labelledby={titleId}>
-                <p className="text-xs font-black uppercase tracking-[0.1em] text-[#00778d]">
-                  About the game
-                </p>
                 <h2
                   id={titleId}
-                  className="mt-2 text-3xl font-black tracking-normal text-[#17324d]"
+                  className="text-3xl font-black tracking-normal text-[#17324d]"
                 >
                   About Guessmoji
                 </h2>
@@ -93,7 +90,7 @@ export function InfoModal() {
                   Pick a category and show the emoji on one screen. Everyone guesses out loud. As host, you decide when to give a hint or show the answer.
                 </p>
                 <p className="mt-3 text-base leading-7 text-[#435762]">
-                  Each round has ten clues. In My Packs you can build your own game, save it in this browser, and share a backup.
+                  Built-in rounds have ten clues. In My Packs you can make a game of up to 100 cards, save it in this browser, and share a backup.
                 </p>
               </section>
 

@@ -391,7 +391,8 @@ export function GameBoard({
                 type="button"
                 className={styles.tool + " " + styles.fullscreen}
                 aria-label={fullscreenAction}
-                title={fullscreenAction}
+                aria-keyshortcuts="F"
+                title={fullscreenAction + " (F)"}
                 onClick={screen.toggleFullscreenMode}
               >
                 <Icon
@@ -449,6 +450,8 @@ export function GameBoard({
                 type="button"
                 className="button button-mint"
                 onClick={toggleAnswer}
+                aria-keyshortcuts="Space Escape"
+                title="Hide answer (Space or Esc)"
               >
                 <Icon name="eye-off" size={22} />
                 Hide answer
@@ -460,6 +463,8 @@ export function GameBoard({
                   className="button button-mint"
                   onClick={toggleHint}
                   aria-pressed={hint}
+                  aria-keyshortcuts="H"
+                  title={hint ? "Hide hint (H)" : "Show hint (H)"}
                 >
                   <Icon name="bulb" size={22} />
                   {hint ? "Hide Hint" : "Hint"}
@@ -470,6 +475,14 @@ export function GameBoard({
               type="button"
               className="button button-yellow"
               onClick={revealed ? () => goTo(currentIndex + 1) : toggleAnswer}
+              aria-keyshortcuts={revealed ? "ArrowRight" : "Space"}
+              title={
+                revealed
+                  ? isLast
+                    ? "Finish (→)"
+                    : "Next clue (→)"
+                  : "Reveal (Space)"
+              }
             >
               {revealed ? (
                 <>
