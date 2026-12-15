@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AUDIO_SETTINGS_KEY,
-  DEFAULT_AUDIO_SETTINGS,
   GameAudio,
   normalizeAudioSettings,
   readAudioSettings,
@@ -36,6 +35,7 @@ function getAudioConstructor() {
 }
 
 function browserStorage(): Storage | undefined {
+  if (typeof window === "undefined") return undefined;
   try {
     return window.localStorage;
   } catch {
@@ -51,13 +51,12 @@ function activeGesture() {
 }
 
 export function useGameAudio() {
-  const [settings, setSettings] = useState<AudioSettings>({
-    ...DEFAULT_AUDIO_SETTINGS,
-  });
-  const [available, setAvailable] = useState(false);
+  const [settings, setSettings] = useState<AudioSettings>(() =>
+    readAudioSettings(browserStorage()),
+  );
+  const available = Boolean(getAudioConstructor());
   const engine = useRef<GameAudio | null>(null);
   const current = useRef(settings);
-  const edited = useRef(false);
   const paused = useRef(false);
 
   useEffect(() => {
@@ -71,14 +70,6 @@ export function useGameAudio() {
     audio.configure(current.current);
     audio.setPaused(paused.current);
     audio.setHidden(document.hidden);
-    const hydrate = window.setTimeout(() => {
-      setAvailable(Boolean(getAudioConstructor()));
-      if (!edited.current) {
-        current.current = readAudioSettings(browserStorage());
-        setSettings(current.current);
-        audio.configure(current.current);
-      }
-    }, 0);
     const activate = (event: Event) => {
       if (event.isTrusted) audio.activate();
     };
@@ -94,7 +85,6 @@ export function useGameAudio() {
     document.addEventListener("visibilitychange", visibility);
     window.addEventListener("storage", storage);
     return () => {
-      window.clearTimeout(hydrate);
       document.removeEventListener("pointerdown", activate, true);
       document.removeEventListener("keydown", activate, true);
       document.removeEventListener("visibilitychange", visibility);
@@ -105,7 +95,6 @@ export function useGameAudio() {
   }, []);
 
   const updateSettings = useCallback((partial: Partial<AudioSettings>) => {
-    edited.current = true;
     const next = normalizeAudioSettings(partial, current.current);
     if (next.volume === 0 && !next.restoreVolume && current.current.volume > 0)
       next.restoreVolume = current.current.volume;

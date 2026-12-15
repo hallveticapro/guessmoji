@@ -5,8 +5,10 @@ const TIMER_PREFERENCE_KEY = "guessmoji:timerSeconds";
 type Countdown = { duration: number };
 
 export function useGameTimer(held = false) {
-  const [countdown, setCountdown] = useState<Countdown>({ duration: 0 });
-  const [timeRemaining, setTimeRemaining] = useState(0);
+  const [countdown, setCountdown] = useState<Countdown>(() => ({
+    duration: getSavedTimerDuration(),
+  }));
+  const [timeRemaining, setTimeRemaining] = useState(countdown.duration);
   const [paused, setPaused] = useState(false);
   const previous = useRef<{ countdown: Countdown; left: number } | null>(null);
   const start = useCallback((duration: number, stopped = false) => {
@@ -14,14 +16,6 @@ export function useGameTimer(held = false) {
     setTimeRemaining(duration);
     setPaused(stopped);
   }, []);
-
-  useEffect(() => {
-    const init = window.setTimeout(() => {
-      const seconds = getSavedTimerDuration();
-      if (seconds) start(seconds);
-    }, 0);
-    return () => window.clearTimeout(init);
-  }, [start]);
 
   useEffect(() => {
     if (!countdown.duration || held || paused) return;
@@ -79,6 +73,7 @@ export function useGameTimer(held = false) {
 }
 
 function getSavedTimerDuration() {
+  if (typeof window === "undefined") return 0;
   try {
     return coerceTimerSeconds(
       window.localStorage.getItem(TIMER_PREFERENCE_KEY) ?? 0,

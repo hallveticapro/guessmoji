@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 
 export function useFullscreenMode() {
-  const [isFullscreen, setIsFullscreen] = useState(false);
-  const [available, setAvailable] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(
+    () =>
+      typeof document !== "undefined" && Boolean(document.fullscreenElement),
+  );
+  const [available, setAvailable] = useState(
+    () =>
+      typeof document !== "undefined" && Boolean(document.fullscreenEnabled),
+  );
   const [denied, setDenied] = useState(false);
 
   const toggleFullscreenMode = useCallback(async () => {
@@ -28,10 +34,8 @@ export function useFullscreenMode() {
       setIsFullscreen(Boolean(document.fullscreenElement));
       setDenied(false);
     }
-    const id = window.setTimeout(sync, 0);
     document.addEventListener("fullscreenchange", sync);
     return () => {
-      window.clearTimeout(id);
       document.removeEventListener("fullscreenchange", sync);
     };
   }, []);

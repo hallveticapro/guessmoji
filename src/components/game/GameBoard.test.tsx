@@ -497,6 +497,29 @@ describe("GameBoard", () => {
       container.remove();
     }
   });
+  it("does not start a saved timer after a host reveals the very first frame", async () => {
+    vi.useFakeTimers();
+    window.localStorage.setItem("guessmoji:timerSeconds", "12");
+    const { container, root } = renderGameBoard(categories[0], sourcePuzzles);
+    try {
+      await act(async () => {
+        await Promise.resolve();
+      });
+      await act(async () => clickButton(container, "Reveal"));
+      await flushFakeEffects();
+      await act(async () => {
+        vi.advanceTimersByTime(2500);
+      });
+      expect(readDisplayedTimer(container)).toBe("12s");
+      expect(container.querySelector("h2")?.textContent).toBe(
+        "Source answer 1",
+      );
+    } finally {
+      await unmountGameBoard(root, container);
+      vi.useRealTimers();
+    }
+  });
+
   it("preserves fractional seconds through pause, settings and resume and never reveals on expiry", async () => {
     vi.useFakeTimers();
     window.localStorage.setItem("guessmoji:timerSeconds", "5");
