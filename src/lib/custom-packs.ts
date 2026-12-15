@@ -1,3 +1,4 @@
+import { clueGlyphs } from "@/lib/emoji";
 import type { CustomCard, CustomPack } from "@/types/custom-pack";
 import type { Category, Puzzle } from "@/types/puzzle";
 
@@ -17,6 +18,7 @@ export const PACK_LIMITS = {
 } as const;
 const VERSION = 1;
 const FORMAT = "guessmoji-custom-pack";
+const LIBRARY_FORMAT = "guessmoji-custom-library";
 const MAX_LIBRARY_BYTES = MAX_IMPORT_BYTES * MAX_PACKS;
 
 function newId(): string {
@@ -103,11 +105,18 @@ function parseCard(value: unknown, index: number): CustomCard {
   };
 }
 
+const encodedPacks = new WeakMap<object, string>();
+
+function isSnapshot(value: unknown): value is CustomPack {
+  return typeof value === "object" && value !== null && encodedPacks.has(value);
+}
+
 function parsePack(value: unknown): CustomPack {
+  if (isSnapshot(value)) return value;
   const row = object(value, "Pack");
   if (!Array.isArray(row.cards) || row.cards.length > MAX_CARDS)
     throw new Error(`A pack must contain at most ${MAX_CARDS} cards.`);
-  const cards = row.cards.map(parseCard);
+  const cards = Array.from(row.cards, parseCard);
   if (new Set(cards.map((card) => card.id)).size !== cards.length)
     throw new Error("Card IDs must be unique within a pack.");
   return {
@@ -125,8 +134,17 @@ function parsePack(value: unknown): CustomPack {
   };
 }
 
+function exceedsByteLimit(text: string, limit: number): boolean {
+  // Each UTF-16 code unit encodes to at most three UTF-8 bytes.
+  return (
+    text.length > limit ||
+    (text.length > limit / 3 &&
+      new TextEncoder().encode(text).byteLength > limit)
+  );
+}
+
 function parseJson(text: string, limit: number): unknown {
-  if (new TextEncoder().encode(text).byteLength > limit)
+  if (exceedsByteLimit(text, limit))
     throw new Error(
       `File is too large. Maximum size is ${limit.toLocaleString()} bytes.`,
     );
@@ -138,28 +156,84 @@ function parseJson(text: string, limit: number): unknown {
 }
 
 export function exportPack(pack: CustomPack): string {
-  return JSON.stringify(
-    { format: FORMAT, version: VERSION, pack: parsePack(pack) },
-    null,
-    2,
-  );
+  const row = { format: FORMAT, version: VERSION, pack: parsePack(pack) };
+  const formatted = JSON.stringify(row, null, 2);
+  if (!exceedsByteLimit(formatted, MAX_IMPORT_BYTES)) return formatted;
+  return JSON.stringify({ ...row, pack: withFreshIds(row.pack) });
 }
 
 export function importPack(text: string): CustomPack {
-  const row = object(parseJson(text, MAX_IMPORT_BYTES), "Pack file");
+  return importSingle(object(parseJson(text, MAX_IMPORT_BYTES), "Pack file"));
+}
+
+function importSingle(row: Record<string, unknown>) {
   if (row.format !== FORMAT)
     throw new Error("This is not a Guessmoji custom pack file.");
   if (row.version !== VERSION)
     throw new Error("This pack file uses an unsupported version.");
-  const pack = parsePack(row.pack);
-  const now = Date.now();
+  return copyPack(parsePack(row.pack));
+}
+
+function withFreshIds(pack: CustomPack): CustomPack {
   return {
     ...pack,
     id: newId(),
     cards: pack.cards.map((card) => ({ ...card, id: newId() })),
-    createdAt: now,
-    updatedAt: now,
   };
+}
+
+function copyPack(pack: CustomPack): CustomPack {
+  const now = Date.now();
+  return { ...withFreshIds(pack), createdAt: now, updatedAt: now };
+}
+
+export function exportLibraryBackup(packs: CustomPack[]): string {
+  if (!packs.length) throw new Error("There are no packs to back up.");
+  const row = {
+    format: LIBRARY_FORMAT,
+    version: VERSION,
+    packs: parseLibraryPacks(packs),
+  };
+  const backup = JSON.stringify(row);
+  if (!exceedsByteLimit(backup, MAX_LIBRARY_BYTES)) return backup;
+  return JSON.stringify({ ...row, packs: row.packs.map(withFreshIds) });
+}
+
+export async function readBackupFile(file: Blob): Promise<string> {
+  if (file.size > MAX_LIBRARY_BYTES)
+    throw new Error(
+      "This file is too large. A library backup can be up to 30 MB.",
+    );
+  if (
+    file.size > MAX_IMPORT_BYTES &&
+    !(await file.slice(0, 512).text()).includes(LIBRARY_FORMAT)
+  )
+    throw new Error(
+      "Choose a single-pack file up to 1 MB or a library backup.",
+    );
+  return file.text();
+}
+
+export function importBackup(text: string): CustomPack[] {
+  const large = exceedsByteLimit(text, MAX_IMPORT_BYTES);
+  if (large && !text.slice(0, 512).includes(LIBRARY_FORMAT))
+    throw new Error("This pack file is too large. Choose a file up to 1 MB.");
+  const row = object(
+    parseJson(text, large ? MAX_LIBRARY_BYTES : MAX_IMPORT_BYTES),
+    "Backup",
+  );
+  if (row.format !== LIBRARY_FORMAT) {
+    if (large)
+      throw new Error("This pack file is too large. Choose a file up to 1 MB.");
+    return [importSingle(row)];
+  }
+  if (row.version !== VERSION)
+    throw new Error(
+      "This library backup uses an unsupported format or version.",
+    );
+  const packs = parseLibraryPacks(row.packs);
+  if (!packs.length) throw new Error("This library backup contains no packs.");
+  return packs.map(copyPack);
 }
 
 export function readPackLibrary(raw: string | null): CustomPack[] {
@@ -167,37 +241,52 @@ export function readPackLibrary(raw: string | null): CustomPack[] {
   const row = object(parseJson(raw, MAX_LIBRARY_BYTES), "Saved library");
   if (row.version !== VERSION)
     throw new Error("The saved library uses an unsupported version.");
-  if (!Array.isArray(row.packs) || row.packs.length > MAX_PACKS)
+  return parseLibraryPacks(row.packs);
+}
+
+function parseLibraryPacks(value: unknown): CustomPack[] {
+  if (!Array.isArray(value) || value.length > MAX_PACKS)
     throw new Error(`A library must contain at most ${MAX_PACKS} packs.`);
-  const packs = row.packs.map(parsePack);
+  const packs = Array.from(value, parsePack);
   if (new Set(packs.map((pack) => pack.id)).size !== packs.length)
     throw new Error("Saved pack IDs must be unique.");
   return packs;
 }
 
 export function serializePackLibrary(packs: CustomPack[]): string {
-  if (packs.length > MAX_PACKS)
-    throw new Error(`You can save up to ${MAX_PACKS} packs.`);
-  // Parsing also whitelists fields and verifies the entire library before writing.
-  return JSON.stringify({
-    version: VERSION,
-    packs: readPackLibrary(JSON.stringify({ version: VERSION, packs })),
-  });
+  return preparePackLibrary(packs).serialized;
 }
 
-export function isEmojiClue(value: string): boolean {
-  const parts = [
-    ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
-      value.trim(),
-    ),
-  ];
-  return (
-    parts.length > 0 &&
-    parts.every(({ segment }) => {
-      if (/^\s+$/u.test(segment)) return true;
-      if (/^[#*0-9]\uFE0F?\u20E3$/u.test(segment)) return true;
-      if (/^🏴[\u{E0020}-\u{E007E}]+\u{E007F}$/u.test(segment)) return true;
-      return (
+function encodeSnapshot(pack: CustomPack): string {
+  const cached = encodedPacks.get(pack);
+  if (cached) return cached;
+  const json = JSON.stringify(pack);
+  pack.cards.forEach(Object.freeze);
+  Object.freeze(pack.cards);
+  Object.freeze(pack);
+  encodedPacks.set(pack, json);
+  return json;
+}
+
+export function preparePackLibrary(packs: CustomPack[]): {
+  packs: CustomPack[];
+  serialized: string;
+} {
+  const safePacks = parseLibraryPacks(packs);
+  const fragments = safePacks.map(encodeSnapshot);
+  const serialized = `{"version":${VERSION},"packs":[${fragments.join(",")}]}`;
+  if (exceedsByteLimit(serialized, MAX_LIBRARY_BYTES))
+    throw new Error("The saved library is too large.");
+  return { packs: safePacks, serialized };
+}
+
+function countClueEmoji(value: string): number | null {
+  const symbols = clueGlyphs(value);
+  for (const segment of symbols) {
+    if (
+      !/^[#*0-9]\uFE0F?\u20E3$/u.test(segment) &&
+      !/^🏴[\u{E0020}-\u{E007E}]+\u{E007F}$/u.test(segment) &&
+      !(
         /^[\p{Extended_Pictographic}\p{Emoji_Presentation}\p{Regional_Indicator}\p{Emoji_Modifier}\uFE0F\u200D]+$/u.test(
           segment,
         ) &&
@@ -205,29 +294,41 @@ export function isEmojiClue(value: string): boolean {
           segment,
         ) &&
         !/^\p{Emoji_Modifier}+$/u.test(segment)
-      );
-    })
-  );
+      )
+    )
+      return null;
+  }
+  return symbols.length || null;
+}
+
+export function isEmojiClue(value: string): boolean {
+  return countClueEmoji(value) !== null;
+}
+
+type CardProblem = { field: "answer" | "emojis"; message: string };
+
+export function getCardProblems(card: CustomCard): CardProblem[] {
+  const problems: CardProblem[] = [];
+  if (!card.answer.trim())
+    problems.push({ field: "answer", message: "add an answer." });
+  const count = countClueEmoji(card.emojis);
+  if (count === null)
+    problems.push({ field: "emojis", message: "add a clue using only emoji." });
+  else if (count > MAX_CLUE_EMOJI)
+    problems.push({
+      field: "emojis",
+      message: `use at most ${MAX_CLUE_EMOJI} emoji so the clue fits the screen.`,
+    });
+  return problems;
 }
 
 export function getPackProblems(pack: CustomPack): string[] {
   const problems: string[] = [];
   if (!pack.name.trim()) problems.push("Give your pack a name.");
-  if (pack.cards.length === 0) problems.push("Add at least one card to play.");
+  if (!pack.cards.length) problems.push("Add at least one card to play.");
   pack.cards.forEach((card, index) => {
-    if (!card.answer.trim()) problems.push(`Card ${index + 1}: add an answer.`);
-    if (!isEmojiClue(card.emojis))
-      problems.push(`Card ${index + 1}: add a clue using only emoji.`);
-    else {
-      const count = [
-        ...new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(
-          card.emojis.trim(),
-        ),
-      ].filter(({ segment }) => !/^\s+$/u.test(segment)).length;
-      if (count > MAX_CLUE_EMOJI)
-        problems.push(
-          `Card ${index + 1}: use at most ${MAX_CLUE_EMOJI} emoji so the clue fits the screen.`,
-        );
+    for (const { message } of getCardProblems(card)) {
+      problems.push(`Card ${index + 1}: ${message}`);
     }
   });
   return problems;

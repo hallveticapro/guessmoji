@@ -10,6 +10,20 @@ describe("coerceTimerSeconds", () => {
     expect(coerceTimerSeconds("15")).toBe(15);
   });
 
+  it.each([
+    ["1e2", 100],
+    ["2.8", 2],
+    ["33seconds", 0],
+    ["1e999", 0],
+    [Infinity, 0],
+    [NaN, 0],
+  ])(
+    "uses the entire number %s and keeps finite seconds",
+    (value, expected) => {
+      expect(coerceTimerSeconds(value)).toBe(expected);
+    },
+  );
+
   it("treats Off as zero seconds", () => {
     expect(coerceTimerSeconds("0")).toBe(MIN_TIMER_SECONDS);
   });

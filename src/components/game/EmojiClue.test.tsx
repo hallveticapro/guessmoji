@@ -4,7 +4,10 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 import { EmojiClue } from "./EmojiClue";
-import { MIN_EMOJI_FONT_SIZE } from "./emoji-fit";
+
+(
+  globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }
+).IS_REACT_ACT_ENVIRONMENT = true;
 
 describe("EmojiClue", () => {
   afterEach(() => {
@@ -18,9 +21,10 @@ describe("EmojiClue", () => {
     const container = document.createElement("div");
     document.body.append(container);
 
+    const root = createRoot(container);
     expect(() => {
       act(() => {
-        createRoot(container).render(<EmojiClue emojis="🌋🧊🏔️🧭" />);
+        root.render(<EmojiClue emojis="🌋🧊🏔️🧭" />);
       });
     }).not.toThrow();
 
@@ -28,8 +32,9 @@ describe("EmojiClue", () => {
 
     expect(clue?.textContent).toBe("🌋🧊🏔️🧭");
     expect(clue?.className).toContain("whitespace-nowrap");
-    expect(clue?.style.fontSize).toBe(`${MIN_EMOJI_FONT_SIZE}px`);
+    expect(clue?.querySelectorAll("img")).toHaveLength(4);
 
+    act(() => root.unmount());
     if (originalResizeObserver) {
       window.ResizeObserver = originalResizeObserver;
     }

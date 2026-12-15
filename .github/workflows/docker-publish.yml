@@ -21,13 +21,22 @@ env:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --no-audit --no-fund
 
       - name: Lint
         run: npm run lint
@@ -39,11 +48,11 @@ jobs:
         run: npm run test
 
       - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
       - name: Log in to GHCR
-        if: github.event_name != 'pull_request' && github.repository_owner == 'hallveticapro'
-        uses: docker/login-action@v3
+        if: github.event_name != 'pull_request' && github.repository == 'hallveticapro/guessmoji'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -51,26 +60,63 @@ jobs:
 
       - name: Extract metadata
         id: meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE_NAME }}
           tags: |
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha
+            type=sha,format=long
             type=ref,event=tag
 
-      - name: Note skipped publish for pull request or non-canonical owner
-        if: github.event_name == 'pull_request' || github.repository_owner != 'hallveticapro'
+      - name: Note skipped publish for pull request or non-canonical repository
+        if: github.event_name == 'pull_request' || github.repository != 'hallveticapro/guessmoji'
         run: |
-          echo "Skipping GHCR push for event '${{ github.event_name }}' and repository owner '${{ github.repository_owner }}'." >> "$GITHUB_STEP_SUMMARY"
+          echo "Skipping GHCR push for event '${{ github.event_name }}' and repository '${{ github.repository }}'." >> "$GITHUB_STEP_SUMMARY"
           echo "The image still builds with the required target name: ${{ env.IMAGE_NAME }}." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Build and maybe push
-        uses: docker/build-push-action@v6
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
-          push: ${{ github.event_name != 'pull_request' && github.repository_owner == 'hallveticapro' }}
+          load: ${{ github.event_name == 'pull_request' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+          push: ${{ github.event_name != 'pull_request' && github.repository == 'hallveticapro/guessmoji' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           build-args: |
             NEXT_PUBLIC_APP_URL=https://guessmoji.mrhallsclass.com
+
+      - name: Install Chromium
+        if: github.event_name == 'pull_request'
+        run: npx --no-install playwright install --with-deps chromium
+
+      - name: Test Docker image in Chromium
+        if: github.event_name == 'pull_request'
+        timeout-minutes: 5
+        env:
+          GUESSMOJI_CONTAINER: "1"
+          IMAGE_ID: ${{ steps.build.outputs.imageid }}
+        run: |
+          docker run --detach --rm --name guessmoji-ci --publish 127.0.0.1:3387:3000 "$IMAGE_ID"
+          curl --fail --silent --show-error --retry 20 --retry-delay 1 --retry-connrefused --retry-all-errors --retry-max-time 60 http://127.0.0.1:3387/ > /dev/null
+          npm run test:browser
+
+      - name: Show failed image logs
+        if: failure() && github.event_name == 'pull_request'
+        run: docker logs guessmoji-ci 2>&1 || true
+
+      - name: Remove test container
+        if: always() && github.event_name == 'pull_request'
+        run: docker rm --force guessmoji-ci 2> /dev/null || true
+
+      - name: Preserve failed browser traces
+        if: failure() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: browser-failures
+          path: test-results/
+          if-no-files-found: ignore
+          retention-days: 7

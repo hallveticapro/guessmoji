@@ -1,303 +1,257 @@
-"use client";
-
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
+import { Dialog } from "@/components/ui/Dialog";
+import { Icon } from "@/components/ui/Icon";
+import type { useGameAudio } from "./audio";
 import {
-  cx,
-  primaryPillActionClassName,
-  primarySmallActionClassName,
-  quietActionClassName,
-  secondaryActionClassName,
-} from "@/components/ui/styles";
-import { coerceTimerSeconds } from "./timer";
+  coerceTimerSeconds,
+  MAX_TIMER_SECONDS,
+  MIN_TIMER_SECONDS,
+} from "./timer";
+import type { useFullscreenMode } from "./useFullscreenMode";
+import styles from "./board.module.css";
 
-type GameControlsProps = {
-  returnHref?: string;
-  returnLabel?: string;
+type SettingsProps = {
+  returnHref: string;
+  returnLabel: string;
   canGoPrevious: boolean;
-  hasHint: boolean;
-  isAnswerVisible: boolean;
-  isFullscreen: boolean;
-  isHintVisible: boolean;
-  isSettingsOpen: boolean;
-  nextLabel: string;
-  onCloseSettings: () => void;
-  onHint: () => void;
-  onNext: () => void;
+  timerDuration: number;
+  letterShortcuts: boolean;
+  onLetterShortcutsChange: () => void;
+  audio: ReturnType<typeof useGameAudio>;
+  screen: ReturnType<typeof useFullscreenMode>;
+  onClose: () => void;
   onPrevious: () => void;
   onRestart: () => void;
-  onRevealAnswer: () => void;
   onShuffle: () => void;
   onTimerChange: (duration: number) => void;
-  onToggleFullscreen: () => void;
-  timerDuration: number;
-  timeRemaining: number;
 };
 
+function AudioControls({ audio }: Pick<SettingsProps, "audio">) {
+  const { settings, updateSettings, available, play } = audio;
+  const volume = Math.round(settings.volume * 100);
+  const dragStart = useRef<number | undefined>(undefined);
+  if (!available) return <p>Sound isn’t available on this browser.</p>;
+  return (
+    <div className={styles.sound}>
+      {(["effects", "music"] as const).map((channel) => (
+        <button
+          type="button"
+          key={channel}
+          role="switch"
+          aria-checked={settings[channel]}
+          onClick={() => {
+            updateSettings({ [channel]: !settings[channel] });
+            if (channel === "effects" && !settings.effects) play("tap");
+          }}
+        >
+          <Icon name={channel === "effects" ? "volume" : "music"} />
+          {channel === "effects" ? "Sound effects" : "Background music"}
+          <span aria-hidden="true" className={styles.switch} />
+        </button>
+      ))}
+      <label>
+        Volume
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          value={volume}
+          aria-label="Volume"
+          aria-valuetext={volume + "%"}
+          onPointerDown={() => {
+            dragStart.current = settings.volume || settings.restoreVolume;
+          }}
+          onChange={(event) =>
+            updateSettings({
+              volume: Number(event.target.value) / 100,
+              restoreVolume: dragStart.current,
+            })
+          }
+          onPointerUp={() => {
+            dragStart.current = undefined;
+            play("tap");
+          }}
+          onLostPointerCapture={() => {
+            dragStart.current = undefined;
+          }}
+          onBlur={() => {
+            dragStart.current = undefined;
+          }}
+        />
+        <span>{volume}%</span>
+      </label>
+    </div>
+  );
+}
+
 export function GameControls({
-  returnHref = "/categories",
-  returnLabel = "Back to Categories",
+  returnHref,
+  returnLabel,
   canGoPrevious,
-  hasHint,
-  isAnswerVisible,
-  isFullscreen,
-  isHintVisible,
-  isSettingsOpen,
-  nextLabel,
-  onCloseSettings,
-  onHint,
-  onNext,
+  timerDuration,
+  letterShortcuts,
+  onLetterShortcutsChange,
+  audio,
+  screen,
+  onClose,
   onPrevious,
   onRestart,
-  onRevealAnswer,
   onShuffle,
   onTimerChange,
-  onToggleFullscreen,
-  timerDuration,
-  timeRemaining,
-}: GameControlsProps) {
-  const timerInputRef = useRef<HTMLInputElement>(null);
-  const dialogRef = useRef<HTMLDivElement>(null);
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-  const [timerInputValue, setTimerInputValue] = useState(String(timerDuration));
-
-  useEffect(() => {
-    if (isSettingsOpen) {
-      const timeoutId = window.setTimeout(() => {
-        setTimerInputValue(String(timerDuration));
-      }, 0);
-
-      return () => {
-        window.clearTimeout(timeoutId);
-      };
-    }
-
-    return undefined;
-  }, [isSettingsOpen, timerDuration]);
-
-  function applyTimer() {
-    onTimerChange(coerceTimerSeconds(timerInputValue));
+}: SettingsProps) {
+  const timer = useRef<HTMLInputElement>(null);
+  function apply(duration: number) {
+    onTimerChange(duration);
+    onClose();
   }
 
-  useEffect(() => {
-    if (!isSettingsOpen) {
-      return;
-    }
-
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-
-    document.body.style.overflow = "hidden";
-    closeButtonRef.current?.focus();
-
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") {
-        event.preventDefault();
-        onCloseSettings();
-        return;
-      }
-
-      if (event.key !== "Tab") {
-        return;
-      }
-
-      const focusable = dialogRef.current?.querySelectorAll<HTMLElement>(
-        'a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])',
-      );
-
-      if (!focusable || focusable.length === 0) {
-        return;
-      }
-
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    }
-
-    window.addEventListener("keydown", handleKeyDown);
-
-    return () => {
-      window.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus();
-    };
-  }, [isSettingsOpen, onCloseSettings]);
-
   return (
-    <>
-      <div
-        className="flex flex-wrap items-center justify-center gap-3 pb-2"
-        data-print-hidden="true"
-      >
-        {!isAnswerVisible && (
-          <>
-            <button
-              type="button"
-              onClick={onHint}
-              disabled={!hasHint}
-              className="min-h-14 rounded-full border-2 border-[#8bc9c3] bg-[#e1f5ef] px-7 py-3 text-lg font-black text-[#17324d] shadow-[0_4px_0_#a7d7d1] transition hover:-translate-y-0.5 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#8bc9c3] disabled:cursor-not-allowed disabled:border-[#d5e4df] disabled:bg-white/60 disabled:text-[#5a6d75]"
-            >
-              {isHintVisible ? "Hide Hint" : "Hint"}
+    <Dialog
+      labelledBy="game-settings-title"
+      onClose={onClose}
+      className={styles.dialog}
+    >
+      <div className={styles.settingsHeader}>
+        <h2 id="game-settings-title">Game settings</h2>
+        <button
+          type="button"
+          className={styles.tool}
+          onClick={onClose}
+          aria-label="Close settings"
+        >
+          <Icon name="close" size={22} />
+        </button>
+      </div>
+      <div className={styles.options}>
+        <form
+          noValidate
+          onSubmit={(event) => {
+            event.preventDefault();
+            apply(coerceTimerSeconds(timer.current?.valueAsNumber ?? 0));
+          }}
+        >
+          <label htmlFor="timer-seconds">
+            Timer per clue <span>(seconds)</span>
+          </label>
+          <div className={styles.timerForm}>
+            <input
+              id="timer-seconds"
+              ref={timer}
+              defaultValue={timerDuration}
+              type="number"
+              inputMode="numeric"
+              min={MIN_TIMER_SECONDS}
+              max={MAX_TIMER_SECONDS}
+            />
+            <button className="button button-teal" type="submit">
+              Apply
             </button>
             <button
+              className="button button-white"
               type="button"
-              onClick={onRevealAnswer}
-              className={cx(primaryPillActionClassName, "px-9")}
+              onClick={() => apply(0)}
             >
-              Reveal
+              Off
             </button>
-          </>
-        )}
+          </div>
+        </form>
 
-        {isAnswerVisible && (
+        <AudioControls audio={audio} />
+        <div className={styles.roundTools}>
           <button
             type="button"
-            onClick={onNext}
-            className={cx(primaryPillActionClassName, "px-10")}
+            className="button"
+            onClick={onPrevious}
+            disabled={!canGoPrevious}
           >
-            {nextLabel}
+            <Icon name="arrow-left" />
+            Previous
           </button>
-        )}
-      </div>
-
-      {isSettingsOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-end bg-[#17324d]/60 p-4 sm:items-center sm:justify-center"
-          data-print-hidden="true"
-          role="presentation"
-          onClick={onCloseSettings}
-        >
-          <div
-            ref={dialogRef}
-            aria-modal="true"
-            className="w-full max-w-xl rounded-[1.35rem] border-2 border-[#d5e4df] bg-[#fffdf7] p-5 text-[#17324d] shadow-[0_10px_0_rgba(23,50,77,0.14)]"
-            onClick={(event) => event.stopPropagation()}
-            role="dialog"
-            aria-labelledby="game-settings-title"
-          >
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="text-sm font-black uppercase tracking-normal text-[#00778d]">
-                  Game options
-                </p>
-                <h2
-                  id="game-settings-title"
-                  className="mt-1 text-2xl font-black tracking-normal"
-                >
-                  Settings
-                </h2>
-              </div>
-              <button
-                ref={closeButtonRef}
-                type="button"
-                onClick={onCloseSettings}
-                className="grid size-11 place-items-center rounded-full border-2 border-[#d5e4df] bg-white text-2xl font-black text-[#17324d] shadow-[0_3px_0_#d5e4df] transition hover:-translate-y-0.5 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#8bc9c3]"
-                aria-label="Close settings"
-              >
-                ×
-              </button>
-            </div>
-
-            <div className="mt-6 grid gap-5">
-              <div>
-                <label
-                  htmlFor="timer-seconds"
-                  className="text-sm font-black uppercase tracking-normal text-[#5a6d75]"
-                >
-                  Timer seconds
-                </label>
-                <div className="mt-2 flex flex-col gap-2 sm:flex-row">
-                  <input
-                    id="timer-seconds"
-                    inputMode="numeric"
-                    min={0}
-                    max={999}
-                    type="number"
-                    value={timerInputValue}
-                    onChange={(event) => setTimerInputValue(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === "Enter") {
-                        event.preventDefault();
-                        applyTimer();
-                      }
-                    }}
-                    ref={timerInputRef}
-                    className="min-h-12 flex-1 rounded-xl border-2 border-[#cbdbd8] bg-white px-4 py-3 text-lg font-bold text-[#17324d] focus-visible:outline-4 focus-visible:outline-offset-2 focus-visible:outline-[#8bc9c3]"
-                  />
-                  <button
-                    type="button"
-                    onClick={applyTimer}
-                    className="min-h-12 rounded-xl border-2 border-transparent bg-[#00778d] px-5 py-3 text-base font-black text-white shadow-[0_4px_0_#005a6b] transition hover:-translate-y-0.5 focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#8bc9c3]"
-                  >
-                    Apply
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setTimerInputValue("0");
-                      onTimerChange(0);
-                    }}
-                    className="min-h-12 rounded-xl border-2 border-[#d5e4df] bg-white px-5 py-3 text-base font-black text-[#17324d] shadow-[0_3px_0_#d5e4df] transition hover:-translate-y-0.5 hover:bg-[#e1f5ef] focus-visible:outline-4 focus-visible:outline-offset-4 focus-visible:outline-[#8bc9c3]"
-                  >
-                    Off
-                  </button>
-                </div>
-                {timerDuration > 0 && (
-                  <p className="mt-2 text-sm font-bold text-[#5a6d75]">
-                    {timeRemaining}s remaining
-                  </p>
-                )}
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2">
-                <button
-                  type="button"
-                  onClick={onPrevious}
-                  disabled={!canGoPrevious}
-                  className={cx(
-                    secondaryActionClassName,
-                    "disabled:cursor-not-allowed disabled:bg-[#d5e4df] disabled:text-[#5a6d75] disabled:shadow-none",
-                  )}
-                >
-                  Previous
-                </button>
-                <button
-                  type="button"
-                  onClick={onShuffle}
-                  className={secondaryActionClassName}
-                >
-                  Shuffle
-                </button>
-                <button
-                  type="button"
-                  onClick={onRestart}
-                  className={quietActionClassName}
-                >
-                  Restart
-                </button>
-                <button
-                  type="button"
-                  onClick={onToggleFullscreen}
-                  className={quietActionClassName}
-                >
-                  {isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
-                </button>
-              </div>
-
-              <Link href={returnHref} className={primarySmallActionClassName}>
-                {returnLabel}
-              </Link>
-            </div>
-          </div>
+          <button type="button" className="button" onClick={onShuffle}>
+            <Icon name="shuffle" />
+            Shuffle
+          </button>
+          <button type="button" className="button" onClick={onRestart}>
+            <Icon name="restart" />
+            Restart
+          </button>
+          {screen.available && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                onClose();
+                void screen.toggleFullscreenMode();
+              }}
+            >
+              <Icon name={screen.isFullscreen ? "collapse" : "expand"} />
+              {screen.isFullscreen ? "Exit Fullscreen" : "Fullscreen"}
+            </button>
+          )}
         </div>
-      )}
-    </>
+        {screen.denied && (
+          <p role="status">Your browser couldn’t switch fullscreen mode.</p>
+        )}
+        <details className={styles.shortcuts}>
+          <summary>
+            <Icon name="keyboard" />
+            Keyboard shortcuts
+            <Icon name="chevron-down" />
+          </summary>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={letterShortcuts}
+            onClick={onLetterShortcutsChange}
+            className={styles.letterToggle}
+          >
+            Letter shortcuts
+            <span aria-hidden="true" className={styles.switch} />
+          </button>
+          <dl>
+            <div>
+              <dt>Reveal or hide answer</dt>
+              <dd>Space</dd>
+            </div>
+            <div>
+              <dt>Previous or next clue</dt>
+              <dd>← &nbsp; →</dd>
+            </div>
+            <div>
+              <dt>Close settings or hide answer</dt>
+              <dd>Esc</dd>
+            </div>
+            {letterShortcuts && (
+              <>
+                <div>
+                  <dt>Show or hide hint</dt>
+                  <dd>H</dd>
+                </div>
+                <div>
+                  <dt>Shuffle this round</dt>
+                  <dd>S</dd>
+                </div>
+                <div>
+                  <dt>Restart this round</dt>
+                  <dd>R</dd>
+                </div>
+                {screen.available && (
+                  <div>
+                    <dt>Fullscreen</dt>
+                    <dd>F</dd>
+                  </div>
+                )}
+              </>
+            )}
+          </dl>
+        </details>
+        <Link className={styles.exit} href={returnHref} prefetch={false}>
+          <Icon name="arrow-left" />
+          {returnLabel}
+        </Link>
+      </div>
+    </Dialog>
   );
 }

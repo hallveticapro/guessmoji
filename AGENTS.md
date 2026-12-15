@@ -14,6 +14,7 @@ Guessmoji is a group-friendly emoji Pictionary game. A host selects a themed cat
 - Tailwind CSS
 - ESLint
 - Vitest
+- Playwright and axe for browser checks
 - Static local seed data
 - Docker
 - GitHub Actions
@@ -45,12 +46,14 @@ Current routes:
 ## Commands
 
 ```bash
-npm install
+npm ci
 npm run dev
 npm run lint
 npm run typecheck
 npm run test
 npm run build
+npx playwright install --with-deps chromium
+npm run test:browser
 docker build -t ghcr.io/hallveticapro/guessmoji:latest .
 docker compose up -d
 docker compose ps
@@ -117,7 +120,9 @@ Follow `CONTENT_GENERATION_RULES.md` for category scope, answer selection, clue 
 
 - Timer bounds live in `src/components/game/timer.ts` and use the shared `0-999` second policy.
 - Last-category saved-slug resolution lives in `src/components/categories/last-category.ts`; stale saved slugs should be hidden and cleared.
-- Emoji clue fitting lives in `src/components/game/emoji-fit.ts`; browsers without `ResizeObserver` should keep a no-wrap fallback instead of throwing.
+- The SVG clue row uses container widths from `src/components/game/emoji-fit.ts`.
+  Text fallbacks in `src/components/ui/Emoji.tsx` may measure unsupported glyphs.
+  Keep the row on one line when `ResizeObserver` is unavailable.
 - Content invariant checks live in `src/lib/content-audit.ts`; deterministic answer-hidden
   audit packets live in `src/lib/content-audit-packets.ts`.
 - Pure unseen-round selection and safe storage live in
@@ -126,7 +131,7 @@ Follow `CONTENT_GENERATION_RULES.md` for category scope, answer selection, clue 
 - Shared class helpers live in `src/components/ui/styles.ts`; keep them small and specific.
 - Custom pack validation and limits live in `src/lib/custom-packs.ts`; persistence
   and in-tab draft recovery live in `src/components/studio/useCustomPacks.ts`.
-  Custom clues allow 1–8 emoji and use a smaller fit floor on narrow screens.
+  Custom clues allow 1–8 emoji. Keep both the editing field and preview legible at narrow widths.
 
 ## Brand And Public Assets
 
@@ -165,5 +170,7 @@ YYYY-MM-DD HH:mm: Short description of what changed.
 
 - GHCR image is published and anonymously pullable at the configured package path.
 - If the repository owner changes, update `.github/workflows/docker-publish.yml`, `docker-compose.yml`, `TASKS.md`, and this file together. Keep `README.md` generic.
-- On 2026-10-10, `npm audit` reported 17 findings (3 moderate, 13 high, 1 critical) in the existing lockfile, including Next runtime and development-tool dependencies. Custom Pack Studio does not change dependencies. Reassess supported patch/minor upgrades separately; do not use a forced framework downgrade as a blanket fix.
-- GitHub Actions currently emits known Node.js 20 deprecation annotations for several third-party actions; watch for upstream Node.js 24-compatible updates.
+- Storage quotas vary by browser. Web Locks coordinate Studio edits where supported.
+  Without Web Locks, concurrent tabs have only a snapshot comparison before saving.
+- The browser suite checks three engines on Linux. Physical device, projector and
+  assistive technology checks remain useful for UI or audio changes.

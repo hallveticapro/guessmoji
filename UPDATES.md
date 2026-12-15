@@ -85,3 +85,44 @@
 2026-08-20 05:25: Polished Rey's reveal explanation to remove revision-history wording and added a regression guard for repaired-card copy.
 2026-10-09 21:25: Added Custom Pack Studio with browser-saved drafts, live preview, validated JSON import/export, custom gameplay, and recovery across navigation; verified 107 tests and production build on Unraid.
 2026-10-10 00:59: Integrated Custom Pack Studio with current audited content and round history; verified 255 tests and production build before PR release.
+2026-12-13 19:02: Filled partial rounds safely, kept seed data out of the shuffle helper, and cut Studio autosave to one serialization per edit.
+2026-12-13 19:56: Updated Next, React and build dependencies, added response headers and prepared licensed Twemoji artwork at build time.
+2026-12-13 19:56: Added the illustrated home screen, shared navigation, local variable fonts and one-line color clues for devices without emoji fonts.
+2026-12-13 19:56: Made all categories searchable by name and topic, with a direct Random Mix start and compact last-played controls.
+2026-12-13 19:56: Added Studio card search, duplication, emoji selection, validation links and tests for saved custom games and both exits.
+2026-12-13 20:44: Kept round controls in view on phones, added pausable deadline-based countdowns and accessible host settings, and introduced opt-in effects and music.
+2026-12-13 20:44: Shortened the category picker, corrected mobile heading spacing and checked public icon and embed metadata against the assets.
+2026-12-14 18:34: Protected Studio saves across tabs with Web Locks, kept pending drafts recoverable, and made the active pack easier to reopen.
+2026-12-14 18:41: Isolated URL tests from deployment settings and removed React warnings from the clue-rendering regression.
+2026-12-14 18:44: Made Studio clue previews and inputs consistent, associated errors with the affected fields, and handled emoji without platform fonts or Intl.Segmenter.
+2026-12-14 18:47: Contained mobile topic scrolling and added a trophy illustration, focus handoff and responsive replay actions for completed rounds.
+2026-12-14 18:56: Protect competing pack edits until a safe handoff and preserve drafts on delayed storage events and page restores.
+2026-12-14 18:57: Resolve heading, dialog, countdown and transition contrast findings across the browser accessibility audit.
+2026-12-14 18:58: Add three-engine regression coverage for hosting, keyboard navigation, local authoring, multi-tab saves and accessible dialogs.
+2026-12-14 19:01: Fit eight emoji in the focused clue field as well as its preview on a 320 px screen.
+2026-12-14 19:02: Deal only the needed portion of each shuffle and verify exact distribution and compatibility with full shuffles.
+2026-12-14 19:11: Refine the score, balance the countdown and celebration, eliminate audio pops and retain volume when muted.
+2026-12-14 19:14: Show the remaining fresh clues after a round and keep replay working when local history cannot be saved.
+2026-12-14 19:19: Prevent a reduced-motion layout jump, enlarge clues on projectors and clarify the built-in and custom game instructions.
+2026-12-14 19:21: Prevent a saved timer from restarting on a fast reveal and keep the host controls in place at startup.
+2026-12-14 19:21: Group the words between emoji and check every built-in clue and reveal against bundled artwork.
+2026-12-14 19:25: Trim editorial data from the play route and give invalid links a clear way back to the game.
+2026-12-14 19:32: Back up the whole Studio library in one file and restore it as checked copies without overwriting existing packs.
+2026-12-14 19:35: Protect a selection from cross-tab refresh while the host is replacing text. Bring untouched fields up to date on blur.
+2026-12-14 19:36: Reveal long answers at the top of the card and support keyboard scrolling through the explanation.
+2026-12-14 19:40: Keep the clue visible while the host scrolls a long explanation on a landscape phone.
+2026-12-14 19:41: Reuse verified, unchanged packs on save while preserving the v1 file format and synchronous persistence.
+2026-12-14 19:44: Replace selections in full clues, remove a whole emoji with one tap and load the tray on demand.
+2026-12-14 19:46: Keep the host’s filters on return from a game and refresh the last-played link when another tab changes it.
+2026-12-14 19:50: Offer a keyboard setting for dictation and read the whole timer value. Blocked preferences leave the current game usable.
+2026-12-14 19:56: Show readable emoji while artwork loads and prepare the next clue during the current one on ordinary connections.
+2026-12-14 19:57: Exercise the Docker image in Chromium on pull requests, pin the workflow actions and publish a full commit tag alongside the original tags.
+2026-12-14 20:10: Fit home controls on short screens, trim illustration downloads and add a matching vector icon and manifest colors.
+2026-12-14 20:10: Let hosts exit fullscreen after finishing and automatically leave presentation mode when returning to Categories.
+2026-12-14 20:13: Remove redundant comments after an independent check of the changed code and compiler output.
+2026-12-14 20:17: Fit joined emoji that expand into multiple native symbols, including when the browser cannot load clue artwork.
+2026-12-14 20:25: Keep Studio searches accessible after deleting items and add continuation, play and draft-recovery actions below the card preview.
+2026-12-14 20:37: Require explicit backup and import after a Studio editing conflict so a stale second tab cannot overwrite the final saved copy.
+2026-12-14 20:39: Update the host and contributor guides with sound, timer, backups, conflict recovery, Playwright checks, licenses and deployment by image digest.
+2026-12-14 20:55: Place Studio focus and emoji carets before the next frame to keep a newer field choice or selection intact.
+2026-12-14 21:02: Keep the Studio regression checks free of asynchronous React update warnings in the full suite.

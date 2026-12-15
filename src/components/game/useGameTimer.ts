@@ -1,91 +1,70 @@
-import { useCallback, useEffect, useState } from "react";
+import { readPreference, savePreference } from "@/lib/browser-preferences";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { coerceTimerSeconds } from "./timer";
 
 const TIMER_PREFERENCE_KEY = "guessmoji:timerSeconds";
+type Countdown = { duration: number };
 
-export function useGameTimer() {
-  const [timerDuration, setTimerDuration] = useState(0);
-  const [timeRemaining, setTimeRemaining] = useState(0);
-  const [isTimerStopped, setIsTimerStopped] = useState(false);
+export function useGameTimer(held = false) {
+  const [countdown, setCountdown] = useState<Countdown>(() => ({
+    duration: coerceTimerSeconds(readPreference(TIMER_PREFERENCE_KEY) ?? 0),
+  }));
+  const [timeRemaining, setTimeRemaining] = useState(countdown.duration);
+  const [paused, setPaused] = useState(false);
+  const previous = useRef<{ countdown: Countdown; left: number } | null>(null);
+  const start = useCallback((duration: number, stopped = false) => {
+    setCountdown({ duration });
+    setTimeRemaining(duration);
+    setPaused(stopped);
+  }, []);
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      const savedDuration = getSavedTimerDuration();
-
-      if (savedDuration > 0) {
-        setTimerDuration(savedDuration);
-        setTimeRemaining(savedDuration);
-        setIsTimerStopped(false);
+    if (!countdown.duration || held || paused) return;
+    const left =
+      previous.current?.countdown === countdown
+        ? previous.current.left
+        : countdown.duration * 1000;
+    const deadline = performance.now() + left;
+    let timeout: number;
+    const remaining = () => Math.max(0, deadline - performance.now());
+    function tick() {
+      window.clearTimeout(timeout);
+      const ms = remaining();
+      const seconds = Math.ceil(ms / 1000);
+      setTimeRemaining(seconds);
+      if (seconds > 0) {
+        timeout = window.setTimeout(
+          tick,
+          Math.max(1, Math.ceil(ms - (seconds - 1) * 1000)),
+        );
       }
-    }, 0);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (timerDuration <= 0 || isTimerStopped || timeRemaining <= 0) {
-      return;
     }
-
-    const intervalId = window.setInterval(() => {
-      setTimeRemaining((seconds) => Math.max(0, seconds - 1));
-    }, 1000);
-
+    timeout = window.setTimeout(tick, 0);
+    document.addEventListener("visibilitychange", tick);
     return () => {
-      window.clearInterval(intervalId);
+      previous.current = { countdown, left: remaining() };
+      window.clearTimeout(timeout);
+      document.removeEventListener("visibilitychange", tick);
     };
-  }, [isTimerStopped, timeRemaining, timerDuration]);
+  }, [countdown, held, paused]);
 
-  const resetTimer = useCallback(() => {
-    setIsTimerStopped(false);
-    setTimeRemaining(timerDuration);
-  }, [timerDuration]);
-
-  const stopTimer = useCallback(() => {
-    setIsTimerStopped(true);
-  }, []);
-
-  const changeTimer = useCallback((duration: number, shouldStop: boolean) => {
-    const safeDuration = coerceTimerSeconds(duration);
-
-    saveLocalPreference(TIMER_PREFERENCE_KEY, String(safeDuration));
-    setTimerDuration(safeDuration);
-    setTimeRemaining(safeDuration);
-    setIsTimerStopped(shouldStop || safeDuration === 0);
-  }, []);
+  const changeTimer = useCallback(
+    (duration: number, shouldStop: boolean) => {
+      const seconds = coerceTimerSeconds(duration);
+      start(seconds, shouldStop);
+      savePreference(TIMER_PREFERENCE_KEY, String(seconds));
+    },
+    [start],
+  );
 
   return {
     changeTimer,
-    resetTimer,
-    stopTimer,
-    timerDuration,
+    resetTimer: () => start(countdown.duration),
+    stopTimer: () => setPaused(true),
+    toggleTimer: () =>
+      timeRemaining ? setPaused((value) => !value) : start(countdown.duration),
+    timerDuration: countdown.duration,
     timeRemaining,
+    paused,
   };
-}
-
-function readLocalPreference(key: string) {
-  if (typeof window === "undefined") {
-    return null;
-  }
-
-  try {
-    return window.localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
-
-function saveLocalPreference(key: string, value: string) {
-  try {
-    window.localStorage.setItem(key, value);
-  } catch {
-    // Local storage can be unavailable in locked-down browsers.
-  }
-}
-
-function getSavedTimerDuration() {
-  const savedTimer = readLocalPreference(TIMER_PREFERENCE_KEY);
-  return coerceTimerSeconds(savedTimer ?? 0);
 }

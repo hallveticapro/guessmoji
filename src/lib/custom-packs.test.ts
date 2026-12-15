@@ -1,9 +1,12 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import type { CustomPack } from "@/types/custom-pack";
 import {
   createEmptyCard,
   createEmptyPack,
+  exportLibraryBackup,
   exportPack,
+  importBackup,
+  readBackupFile,
   getPackProblems,
   importPack,
   isEmojiClue,
@@ -11,7 +14,9 @@ import {
   MAX_CLUE_EMOJI,
   MAX_IMPORT_BYTES,
   MAX_PACKS,
+  PACK_LIMITS,
   packToGame,
+  preparePackLibrary,
   readPackLibrary,
   serializePackLibrary,
 } from "./custom-packs";
@@ -35,6 +40,104 @@ function example(): CustomPack {
 }
 
 describe("custom pack files", () => {
+  it("prepares an independent, whitelisted snapshot with exactly the saved content", () => {
+    const pack = example();
+    const prepared = preparePackLibrary([
+      { ...pack, extra: "ignored" } as CustomPack,
+    ]);
+    expect(readPackLibrary(prepared.serialized)).toEqual(prepared.packs);
+    expect(prepared.packs).toEqual([pack]);
+    pack.name = "Changed after preparation";
+    pack.cards[0].answer = "Changed after preparation";
+    expect(prepared.packs[0].name).toBe("Weekend");
+    expect(prepared.packs[0].cards[0].answer).toBe("Camping");
+    expect(Object.keys(prepared.packs[0])).not.toContain("extra");
+  });
+
+  it("serializes repeated library edits exactly like a fresh v1 snapshot", () => {
+    const original = Array.from({ length: 6 }, (_, i) => ({
+      ...example(),
+      name: "Pack " + i,
+      description: '"}],\n\u0000\t\\🪐',
+    }));
+    let previous = preparePackLibrary(original);
+    for (let i = 0; i < 80; i++) {
+      const order = [...previous.packs.slice(1), previous.packs[0]];
+      if (i % 5 === 0) order.reverse();
+      const index = i % order.length;
+      order[index] = {
+        ...order[index],
+        name: "Round " + i,
+        cards: [{ ...order[index].cards[0], answer: '" x ' + i + "🌟" }],
+      };
+      const next = preparePackLibrary(order);
+      expect(next.serialized).toBe(
+        JSON.stringify({ version: 1, packs: order }),
+      );
+      expect(readPackLibrary(next.serialized)).toEqual(order);
+      expect(readPackLibrary(previous.serialized)).toEqual(previous.packs);
+      previous = next;
+    }
+    expect(() =>
+      preparePackLibrary([previous.packs[0], previous.packs[0]]),
+    ).toThrow(/unique/);
+    expect(preparePackLibrary([]).serialized).toBe('{"version":1,"packs":[]}');
+  });
+
+  it("keeps accepted card data immutable when another pack changes", () => {
+    const first = preparePackLibrary([example(), createEmptyPack()]);
+    expect(Reflect.set(first.packs[0], "name", "changed")).toBe(false);
+    expect(Reflect.set(first.packs[0].cards, "length", 0)).toBe(false);
+    expect(Reflect.set(first.packs[0].cards[0], "answer", "changed")).toBe(
+      false,
+    );
+    const second = preparePackLibrary([
+      first.packs[0],
+      { ...first.packs[1], name: "New words" },
+    ]);
+    const loaded = readPackLibrary(second.serialized);
+    expect(loaded[0]).toEqual(first.packs[0]);
+    expect(loaded[1].name).toBe("New words");
+  });
+
+  it("honors edits to a mutable source and rejects untrusted fields even when frozen", () => {
+    const source = example();
+    const first = preparePackLibrary([source]);
+    source.cards[0].answer = "Changed";
+    const second = preparePackLibrary([source]);
+    expect(readPackLibrary(first.serialized)[0].cards[0].answer).toBe(
+      "Camping",
+    );
+    expect(readPackLibrary(second.serialized)[0].cards[0].answer).toBe(
+      "Changed",
+    );
+    const frozen = Object.freeze({
+      ...source,
+      invalid: true,
+      toJSON: () => ({ name: "Bad data" }),
+    });
+    expect(preparePackLibrary([frozen]).serialized).toBe(second.serialized);
+    source.cards[0].answer = "a".repeat(PACK_LIMITS.answer + 1);
+    expect(() => preparePackLibrary([frozen])).toThrow(/answer/);
+  });
+
+  it("rejects invalid edits and duplicate identities before serialization", () => {
+    const pack = example();
+    expect(() => serializePackLibrary([pack, pack])).toThrow(/unique/);
+    expect(() =>
+      serializePackLibrary([
+        { ...pack, cards: [pack.cards[0], pack.cards[0]] },
+      ]),
+    ).toThrow(/unique/);
+    expect(() =>
+      serializePackLibrary([{ ...pack, name: "a".repeat(81) }]),
+    ).toThrow(/Pack name/);
+    expect(() => serializePackLibrary(new Array<CustomPack>(1))).toThrow();
+    expect(() =>
+      serializePackLibrary([{ ...pack, cards: new Array(1) }]),
+    ).toThrow();
+  });
+
   it("creates unique IDs when randomUUID is unavailable on HTTP", () => {
     const original = Object.getOwnPropertyDescriptor(crypto, "randomUUID");
     Object.defineProperty(crypto, "randomUUID", {
@@ -197,6 +300,19 @@ describe("custom game validation", () => {
       pack.cards[0].emojis,
     );
   });
+  it("counts joined emoji, flags, keycaps, modifiers and whitespace consistently", () => {
+    const pack = example();
+    pack.cards[0].emojis = " 👨‍👩‍👧‍👦\t🇺🇸 1️⃣ 👍🏽 🏕️ 🌙 🎉 🎈 ";
+    expect(getPackProblems(pack)).toEqual([]);
+    pack.cards[0].emojis += "\n🚀";
+    expect(getPackProblems(pack)).toEqual([
+      "Card 1: use at most 8 emoji so the clue fits the screen.",
+    ]);
+    pack.cards[0].emojis += " words";
+    expect(getPackProblems(pack)).toEqual([
+      "Card 1: add a clue using only emoji.",
+    ]);
+  });
   it.each([
     "🎉",
     "👨‍👩‍👧‍👦",
@@ -230,5 +346,151 @@ describe("custom game validation", () => {
       "Card 2: add a clue using only emoji.",
     ]);
     expect(() => packToGame(pack)).toThrow(/Card 2/);
+  });
+});
+
+describe("portable library backups", () => {
+  it("restores both unfinished and ready packs as independent copies", () => {
+    const packs = [
+      example(),
+      { ...createEmptyPack(), cards: [createEmptyCard()] },
+    ];
+    const text = exportLibraryBackup(packs);
+    const restored = importBackup(text);
+    const repeated = importBackup(text);
+    expect(restored.map((pack) => pack.name)).toEqual(["Weekend", ""]);
+    expect(restored[1].cards[0].answer).toBe("");
+    for (const [i, pack] of restored.entries()) {
+      expect(pack.cards[0].answer).toBe(packs[i].cards[0].answer);
+      expect(new Set([pack.id, packs[i].id, repeated[i].id]).size).toBe(3);
+      expect(
+        new Set([
+          pack.cards[0].id,
+          packs[i].cards[0].id,
+          repeated[i].cards[0].id,
+        ]).size,
+      ).toBe(3);
+    }
+    expect(importBackup(exportPack(packs[0]))[0].cards[0].answer).toBe(
+      "Camping",
+    );
+    expect(() => importPack(text)).toThrow();
+  });
+
+  it("rejects invalid, ambiguous or out-of-range library data", () => {
+    const pack = example();
+    const data = JSON.parse(exportLibraryBackup([pack]));
+    for (const patch of [
+      { version: 2 },
+      { format: "other" },
+      { packs: [] },
+      { packs: [pack, pack] },
+      { packs: Array(MAX_PACKS + 1).fill(pack) },
+      {
+        packs: [
+          pack,
+          {
+            ...createEmptyPack(),
+            cards: [{ ...createEmptyCard(), difficulty: "insane" }],
+          },
+        ],
+      },
+    ]) {
+      expect(() =>
+        importBackup(JSON.stringify({ ...data, ...patch })),
+      ).toThrow();
+    }
+    const danger = {
+      ...data,
+      packs: [
+        {
+          ...pack,
+          unexpected: "ignore",
+          cards: [{ ...pack.cards[0], extra: 42 }],
+        },
+      ],
+    };
+    const [safe] = importBackup(JSON.stringify(danger));
+    expect(safe).not.toHaveProperty("unexpected");
+    expect(safe.cards[0]).not.toHaveProperty("extra");
+  });
+
+  it("keeps the single pack limit and checks the size before reading a large file", async () => {
+    const large = new Blob([
+      exportPack(example()),
+      " ".repeat(MAX_IMPORT_BYTES),
+    ]);
+    const read = vi.spyOn(large, "text");
+    await expect(readBackupFile(large)).rejects.toThrow(/1 MB/);
+    expect(read).not.toHaveBeenCalled();
+    expect(() =>
+      importBackup(exportPack(example()) + " ".repeat(MAX_IMPORT_BYTES)),
+    ).toThrow(/too large/);
+    const tooLarge = {
+      size: MAX_PACKS * MAX_IMPORT_BYTES + 1,
+      text: vi.fn(),
+      slice: vi.fn(),
+    } as unknown as Blob;
+    await expect(readBackupFile(tooLarge)).rejects.toThrow(/too large/);
+    expect(tooLarge.text).not.toHaveBeenCalled();
+    expect(tooLarge.slice).not.toHaveBeenCalled();
+  });
+
+  it("keeps even maximally escaped fields in a portable single-pack file", () => {
+    const fill = (n: number) => "\0".repeat(n);
+    const full = {
+      ...createEmptyPack(),
+      id: fill(100),
+      name: fill(PACK_LIMITS.name),
+      description: fill(PACK_LIMITS.description),
+      icon: fill(PACK_LIMITS.icon),
+      cards: Array.from({ length: MAX_CARDS }, (_, index) => ({
+        ...createEmptyCard(),
+        id: String(index).padEnd(100, "\0"),
+        emojis: fill(PACK_LIMITS.emojis),
+        answer: fill(PACK_LIMITS.answer),
+        explanation: fill(PACK_LIMITS.explanation),
+        hint: fill(PACK_LIMITS.hint),
+      })),
+    };
+    const text = exportPack(full);
+    expect(new Blob([text]).size).toBeLessThanOrEqual(MAX_IMPORT_BYTES);
+    const restored = importPack(text);
+    expect(restored.cards.map((c) => c.answer)).toEqual(
+      full.cards.map((c) => c.answer),
+    );
+    expect(restored.cards.at(-1)?.explanation).toBe(
+      full.cards.at(-1)?.explanation,
+    );
+  });
+
+  it("distinguishes a format marker in user prose from the document format", () => {
+    const pack = { ...example(), name: "guessmoji-custom-library" };
+    expect(importBackup(exportPack(pack))[0].name).toBe(pack.name);
+    expect(() =>
+      importBackup(exportPack(pack) + " ".repeat(MAX_IMPORT_BYTES)),
+    ).toThrow(/too large/);
+    const backup = JSON.stringify({
+      version: 1,
+      format: "guessmoji-custom-library",
+      packs: [pack],
+    });
+    expect(importBackup(backup)[0].name).toBe(pack.name);
+  });
+
+  it("round trips a multi-megabyte library at the pack and card limits", async () => {
+    const packs = Array.from({ length: MAX_PACKS }, (_, i) => ({
+      ...createEmptyPack(),
+      name: "Deck " + i,
+      cards: Array.from({ length: MAX_CARDS }, () => ({
+        ...createEmptyCard(),
+        explanation: "A".repeat(600),
+      })),
+    }));
+    const blob = new Blob([exportLibraryBackup(packs)]);
+    expect(blob.size).toBeGreaterThan(MAX_IMPORT_BYTES);
+    const restored = importBackup(await readBackupFile(blob));
+    expect(restored).toHaveLength(MAX_PACKS);
+    expect(restored.at(-1)?.cards.at(-1)?.explanation).toBe("A".repeat(600));
   });
 });

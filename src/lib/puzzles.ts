@@ -1,7 +1,10 @@
 import { categories } from "@/data/categories";
 import { puzzles } from "@/data/puzzles";
 import { normalizeAnswerForAudit } from "@/lib/clue-audit";
+import { samplePuzzles } from "@/lib/shuffle";
 import type { Category, Puzzle } from "@/types/puzzle";
+
+export { getRandomizedPuzzles } from "@/lib/shuffle";
 
 const RANDOM_MIX_CATEGORY_ID = "random-mix";
 export const RANDOM_MIX_SESSION_COUNT = 10;
@@ -22,17 +25,6 @@ export function getPuzzlesByCategoryId(categoryId: string): Puzzle[] {
   return puzzles.filter((puzzle) => puzzle.categoryId === categoryId);
 }
 
-export function getRandomizedPuzzles(puzzleList: readonly Puzzle[]): Puzzle[] {
-  const shuffled = [...puzzleList];
-
-  for (let index = shuffled.length - 1; index > 0; index -= 1) {
-    const swapIndex = Math.floor(Math.random() * (index + 1));
-    [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
-  }
-
-  return shuffled;
-}
-
 export function getRandomMixPuzzlePool(
   puzzleList: readonly Puzzle[] = puzzles,
 ): Puzzle[] {
@@ -42,10 +34,9 @@ export function getRandomMixPuzzlePool(
 }
 
 export function getRandomMix(count = RANDOM_MIX_SESSION_COUNT): Puzzle[] {
-  const safeCount = Math.max(0, count);
   const uniquePuzzlePool = getRandomMixPuzzlePool();
 
-  return getRandomizedPuzzles(uniquePuzzlePool).slice(0, safeCount);
+  return samplePuzzles(uniquePuzzlePool, count);
 }
 
 function uniquePuzzlesByNormalizedAnswer(

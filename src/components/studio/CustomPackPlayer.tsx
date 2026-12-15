@@ -4,7 +4,8 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { GameBoard } from "@/components/game/GameBoard";
-import { primarySmallActionClassName } from "@/components/ui/styles";
+import { primaryButtonClass } from "./styles";
+import { Icon } from "@/components/ui/Icon";
 import {
   CUSTOM_PACKS_STORAGE_KEY,
   getPackProblems,
@@ -23,8 +24,6 @@ export function CustomPackPlayer() {
   const [loaded, setLoaded] = useState<LoadedPack | null>(null);
 
   useEffect(() => {
-    // Read once after hydration. A game keeps its snapshot even if another tab
-    // edits the pack, so play never jumps back to the first card mid-round.
     const timeout = window.setTimeout(() => {
       try {
         const packs = readPackLibrary(
@@ -63,7 +62,10 @@ export function CustomPackPlayer() {
 
   if (!loaded || loaded.id !== id) {
     return (
-      <p className="p-8 text-center" role="status">
+      <p
+        className="flex flex-1 items-center justify-center gap-3 p-8 text-center font-bold text-[#445d70]"
+        role="status"
+      >
         Opening your pack…
       </p>
     );
@@ -72,12 +74,16 @@ export function CustomPackPlayer() {
   if (!loaded.game) {
     return (
       <section className="flex flex-1 items-center justify-center bg-[#fffaf0] px-5 py-16">
-        <div className="max-w-xl text-center">
-          <h1 className="text-3xl font-black">Let’s find your pack</h1>
-          <p className="my-6 text-lg leading-8 text-[#435762]" role="status">
+        <div className="w-full max-w-xl rounded-3xl border border-[#c9ded7] bg-white p-6 text-center shadow-[0_6px_0_#e6ece2] sm:p-10">
+          <span className="mx-auto mb-5 grid size-16 place-items-center rounded-2xl bg-[#def7ee] text-[#007570]">
+            <Icon name="folder" size={30} />
+          </span>
+          <h1 className="text-3xl font-bold">Let’s find your pack</h1>
+          <p className="my-6 text-lg leading-8 text-[#445d70]" role="status">
             {loaded.error}
           </p>
-          <Link className={primarySmallActionClassName} href={returnHref}>
+          <Link className={primaryButtonClass} href={returnHref}>
+            <Icon name="arrow-left" size={18} />
             Back to My Packs
           </Link>
         </div>

@@ -1,27 +1,39 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { MAX_IMPORT_BYTES, MAX_PACKS } from "@/lib/custom-packs";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { MAX_PACKS, readBackupFile } from "@/lib/custom-packs";
 import { useCustomPacks } from "./useCustomPacks";
-import { PackEditor, downloadPack } from "./PackEditor";
-import { primaryButtonClass, quietButtonClass } from "./styles";
+import { PackEditor } from "./PackEditor";
+import { downloadLibrary } from "./backup";
+import { primaryButtonClass, quietButtonClass, panelClass } from "./styles";
+import { Icon } from "@/components/ui/Icon";
+import { Emoji, EmojiText } from "@/components/ui/Emoji";
+
+type PackSelection = { id: string | null; focus?: "name" | "details" };
 
 export function PackStudio() {
   const library = useCustomPacks();
-  // The library hydrates later, so reading the return selection here does not
-  // change the server/client loading markup or repeatedly override user choice.
-  const [selectedId, setSelectedId] = useState<string | null>(() =>
-    typeof window === "undefined"
-      ? null
-      : new URLSearchParams(window.location.search).get("pack"),
-  );
+  const [selection, setSelection] = useState<PackSelection>(() => ({
+    id:
+      typeof window === "undefined"
+        ? null
+        : new URLSearchParams(window.location.search).get("pack"),
+  }));
   const [importError, setImportError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
+  const [packSearch, setPackSearch] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const pack =
-    library.packs.find((item) => item.id === selectedId) ?? library.packs[0];
+    library.packs.find((item) => item.id === selection.id) ?? library.packs[0];
   const atLimit = library.packs.length >= MAX_PACKS;
+  const saving = library.saveState === "saving";
+  const needsRecovery = library.saveState !== "saved" && !saving;
+  const filteredPacks = library.packs.filter((item) =>
+    (item.name.trim() || "Untitled pack")
+      .toLocaleLowerCase()
+      .includes(packSearch.trim().toLocaleLowerCase()),
+  );
 
   useEffect(() => {
     if (library.saveState === "saved") return;
@@ -53,12 +65,49 @@ export function PackStudio() {
     return () => document.removeEventListener("click", protectNavigation, true);
   }, [library.saveState]);
 
+  useLayoutEffect(() => {
+    if (selection.focus === "name") {
+      document.getElementById("pack-name")?.focus();
+    } else if (
+      selection.focus === "details" &&
+      window.matchMedia("(width < 64rem)").matches
+    ) {
+      const details = document.getElementById("pack-title");
+      details?.focus({ preventScroll: true });
+      details?.scrollIntoView({ block: "start" });
+    }
+  }, [selection]);
+
+  function selectPack(id: string | null, focus?: PackSelection["focus"]) {
+    setSelection({ id, focus });
+    setNotice(null);
+    const url = new URL(window.location.href);
+    if (id) url.searchParams.set("pack", id);
+    else url.searchParams.delete("pack");
+    window.history.replaceState(window.history.state, "", url);
+  }
+
   function createPack() {
     const created = library.createPack();
     if (created) {
-      setSelectedId(created.id);
-      setNotice("New pack created. Start by giving it a name.");
+      selectPack(created.id, "name");
+      setPackSearch("");
       setImportError(null);
+    }
+  }
+
+  function backupLibrary() {
+    try {
+      downloadLibrary(library.packs);
+      setImportError(null);
+      setNotice(
+        "Backup started. Use Import pack to restore copies from this file.",
+      );
+    } catch {
+      setNotice(null);
+      setImportError(
+        "Couldn’t download the library. Export individual packs to keep a copy.",
+      );
     }
   }
 
@@ -68,12 +117,15 @@ export function PackStudio() {
     setNotice(null);
     setImporting(true);
     try {
-      if (file.size > MAX_IMPORT_BYTES)
-        throw new Error("Choose a pack file smaller than 1 MB.");
-      const imported = library.importPack(await file.text());
-      setSelectedId(imported.id);
+      const text = await readBackupFile(file);
+      if (!inputRef.current?.isConnected) return;
+      const imported = library.importBackup(text);
+      selectPack(imported[0].id);
+      setPackSearch("");
       setNotice(
-        "Pack imported as a new copy. Your existing packs are unchanged.",
+        imported.length === 1
+          ? "Pack imported as a new copy. Your existing packs are unchanged."
+          : `${imported.length} packs imported as new copies. Your existing packs are unchanged.`,
       );
     } catch (error) {
       setImportError(
@@ -88,17 +140,16 @@ export function PackStudio() {
   }
 
   return (
-    <section className="flex-1 bg-[#fff9ed] px-4 py-8 text-[#17324d] sm:px-6 lg:px-8">
+    <section className="flex-1 bg-[#fffaf0] px-4 py-5 text-[#132f49] sm:px-6 sm:py-8 lg:px-8">
       <div className="mx-auto max-w-[1440px]">
-        <div className="mb-7 max-w-3xl">
-          <h1 className="text-3xl font-black sm:text-4xl">
-            Custom Pack Studio
-          </h1>
-          <p className="mt-3 max-w-2xl text-lg leading-7 text-[#435762]">
-            Turn your lesson, family theme, or inside joke into a game. Create
-            your clues, preview each reveal, then bring everyone together to
-            play.
-          </p>
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <h1 className="text-3xl font-bold sm:text-4xl">Custom Pack Studio</h1>
+          {library.ready && !needsRecovery && pack && (
+            <p className="flex items-center gap-2 text-sm font-bold text-[#006761]">
+              <Icon name={saving ? "clock" : "check"} size={17} />
+              {saving ? "Saving…" : "Saved in this browser"}
+            </p>
+          )}
         </div>
         {!library.ready ? (
           <div
@@ -109,18 +160,23 @@ export function PackStudio() {
           </div>
         ) : (
           <>
-            <div className="mb-5 rounded-xl border-2 border-[#d5e4df] bg-white p-4">
-              <p role="status" className="text-sm font-bold">
-                {library.saveState === "saved"
-                  ? "Saved in this browser"
-                  : library.saveState === "conflict"
+            {needsRecovery && (
+              <div
+                id="save-recovery"
+                tabIndex={-1}
+                className="mb-5 scroll-mt-4 rounded-2xl border border-[#e2c77f] bg-[#fff6dc] px-4 py-3"
+              >
+                <p role="alert" className="flex items-center gap-2 font-bold">
+                  <Icon name="warning" size={17} />
+                  {library.saveState === "conflict"
                     ? "Another tab changed your library"
-                    : library.saveState === "unavailable"
-                      ? "Browser saving is unavailable"
-                      : "Changes are not saved yet"}
-              </p>
-              {library.saveState !== "saved" && (
-                <div className="mt-2 text-sm leading-6 text-[#435762]">
+                    : library.saveState === "busy"
+                      ? "Another tab is editing your library"
+                      : library.saveState === "unavailable"
+                        ? "Browser saving is unavailable"
+                        : "Changes are not saved yet"}
+                </p>
+                <div className="mt-2 text-sm leading-6 text-[#445d70]">
                   <p>
                     {library.error ||
                       "Your work is still here. Keep a backup while saving is unavailable."}
@@ -130,22 +186,12 @@ export function PackStudio() {
                       type="button"
                       className={quietButtonClass}
                       disabled={library.packs.length === 0}
-                      onClick={() => {
-                        try {
-                          library.packs.forEach(downloadPack);
-                          setNotice(
-                            "Backup downloads started for all packs. Allow multiple downloads if your browser asks.",
-                          );
-                        } catch {
-                          setImportError(
-                            "Backups could not be downloaded. Please try again.",
-                          );
-                        }
-                      }}
+                      onClick={backupLibrary}
                     >
                       Back up all packs
                     </button>
-                    {library.saveState !== "conflict" && (
+                    {(library.saveState === "unavailable" ||
+                      library.saveState === "unsaved") && (
                       <button
                         type="button"
                         className={quietButtonClass}
@@ -170,8 +216,8 @@ export function PackStudio() {
                     </button>
                   </div>
                 </div>
-              )}
-            </div>
+              </div>
+            )}
             {notice && (
               <p
                 role="status"
@@ -188,16 +234,16 @@ export function PackStudio() {
                 {importError}
               </p>
             )}
-            <div className="grid items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)]">
+            <div className="grid items-start gap-6 lg:grid-cols-[15rem_minmax(0,1fr)]">
               <aside
                 aria-labelledby="library-title"
-                className="min-w-0 rounded-2xl border-2 border-[#d5e4df] bg-[#eaf7f1] p-4"
+                className="min-w-0 rounded-3xl border border-[#c9ded7] bg-[#edf7ee] p-4 lg:sticky lg:top-6"
               >
                 <div className="flex items-baseline justify-between gap-3">
                   <h2 id="library-title" className="text-xl font-black">
                     Your library
                   </h2>
-                  <span className="text-sm text-[#435762]">
+                  <span className="text-sm text-[#445d70]">
                     {library.packs.length} / {MAX_PACKS}
                   </span>
                 </div>
@@ -208,6 +254,7 @@ export function PackStudio() {
                     disabled={atLimit}
                     onClick={createPack}
                   >
+                    <Icon name="plus" size={18} />
                     New pack
                   </button>
                   <button
@@ -216,6 +263,7 @@ export function PackStudio() {
                     disabled={atLimit || importing}
                     onClick={() => inputRef.current?.click()}
                   >
+                    <Icon name="upload" size={18} />
                     {importing ? "Importing…" : "Import pack"}
                   </button>
                 </div>
@@ -224,7 +272,7 @@ export function PackStudio() {
                   type="file"
                   accept=".json,application/json"
                   className="hidden"
-                  aria-label="Import a Guessmoji pack backup"
+                  aria-label="Import a Guessmoji pack or library backup"
                   onChange={(event) => {
                     void readImport(event.target.files?.[0]);
                   }}
@@ -234,31 +282,55 @@ export function PackStudio() {
                     Your library is full. Export and remove a pack to make room.
                   </p>
                 )}
-                <p className="mt-4 text-sm leading-6 text-[#435762]">
-                  Packs stay on this device and browser. Import a JSON backup to
-                  add a shared pack.
+                <p className="mt-4 text-sm leading-5 text-[#445d70]">
+                  Packs stay in this browser. You can import a single pack or a
+                  library backup.
                 </p>
+                {!needsRecovery && library.packs.length > 1 && (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center gap-2 text-sm font-extrabold text-[#006761] hover:underline"
+                    onClick={backupLibrary}
+                  >
+                    <Icon name="download" size={17} />
+                    Back up all packs
+                  </button>
+                )}
+                {(library.packs.length > 5 || Boolean(packSearch)) && (
+                  <label className="mt-4 block text-sm font-bold">
+                    Find a pack
+                    <input
+                      type="search"
+                      className="mt-2 min-h-11 w-full min-w-0 rounded-xl border border-[#b9d4cf] bg-white px-3 font-normal focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#007570]"
+                      value={packSearch}
+                      onChange={(event) => setPackSearch(event.target.value)}
+                      placeholder="Search your library"
+                    />
+                  </label>
+                )}
                 {library.packs.length > 0 && (
-                  <ul className="mt-5 space-y-2">
-                    {library.packs.map((item) => (
+                  <ul className="mt-3 max-h-44 space-y-2 overflow-y-auto p-1 lg:max-h-[min(48vh,34rem)]">
+                    {filteredPacks.map((item) => (
                       <li key={item.id}>
                         <button
                           type="button"
                           aria-pressed={item.id === pack?.id}
-                          className={`flex min-h-16 w-full items-center gap-3 rounded-xl border-2 p-3 text-left focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#00778d] ${item.id === pack?.id ? "border-[#00778d] bg-white" : "border-transparent hover:border-[#8bc9c3] hover:bg-white/60"}`}
-                          onClick={() => setSelectedId(item.id)}
+                          className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border p-3 text-left focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#007570] ${item.id === pack?.id ? "border-[#007570] bg-white shadow-[0_3px_0_#dbe9df]" : "border-transparent hover:border-[#8bc9c3] hover:bg-white/60"}`}
+                          onClick={() => selectPack(item.id, "details")}
                         >
                           <span
                             className="max-w-12 shrink-0 overflow-hidden text-2xl"
                             aria-hidden="true"
                           >
-                            {item.icon.trim() || "🎨"}
+                            <EmojiText text={item.icon.trim() || "🎨"} />
                           </span>
                           <span className="min-w-0">
                             <span className="block font-bold [overflow-wrap:anywhere]">
-                              {item.name.trim() || "Untitled pack"}
+                              <EmojiText
+                                text={item.name.trim() || "Untitled pack"}
+                              />
                             </span>
-                            <span className="mt-1 block text-sm text-[#435762]">
+                            <span className="mt-1 block text-sm text-[#445d70]">
                               {item.cards.length}{" "}
                               {item.cards.length === 1 ? "card" : "cards"}
                             </span>
@@ -268,42 +340,59 @@ export function PackStudio() {
                     ))}
                   </ul>
                 )}
+                {packSearch && filteredPacks.length === 0 && (
+                  <p className="mt-3 text-sm text-[#445d70]">
+                    No packs match.{" "}
+                    <button
+                      type="button"
+                      className="min-h-9 font-bold text-[#005c58] underline"
+                      onClick={() => setPackSearch("")}
+                    >
+                      Clear search
+                    </button>
+                  </p>
+                )}
               </aside>
               {pack ? (
                 <PackEditor
                   key={pack.id}
                   pack={pack}
                   saved={library.saveState === "saved"}
-                  onChange={library.updatePack}
+                  needsRecovery={needsRecovery}
+                  onChange={(next) => {
+                    if (notice) setNotice(null);
+                    library.updatePack(next);
+                  }}
                   onDelete={() => {
                     library.deletePack(pack.id);
-                    setSelectedId(null);
+                    selectPack(null);
                     setNotice("Pack deleted.");
                   }}
                 />
               ) : (
-                <div className="rounded-2xl border-2 border-[#d5e4df] bg-white px-5 py-12 text-center sm:px-10">
-                  <span className="text-5xl" aria-hidden="true">
-                    🎨
-                  </span>
-                  <h2 className="mt-5 text-2xl font-black">
-                    Make a game that’s yours
+                <div
+                  className={`${panelClass} grid place-items-center px-5 py-8 text-center sm:px-8 sm:py-12`}
+                >
+                  <h2 className="font-display text-2xl font-semibold sm:text-3xl">
+                    Make your own emoji game
                   </h2>
-                  <p className="mx-auto mt-3 max-w-lg leading-7 text-[#435762]">
-                    Choose a theme your group knows. Add emoji clues and
-                    answers, then test them with the live preview. You can save
-                    unfinished packs and come back later.
+                  <p className="mx-auto mt-3 max-w-md leading-7 text-[#445d70]">
+                    Start a new pack, name your theme and add a clue for each
+                    answer. You can finish it later.
                   </p>
-                  <button
-                    type="button"
-                    className={`${primaryButtonClass} mt-6`}
-                    onClick={createPack}
-                  >
-                    Create your first pack
-                  </button>
-                  <p className="mt-5 text-sm text-[#435762]">
-                    Have a pack file? Use Import pack to add it to your library.
-                  </p>
+                  <div className="mt-7 w-full max-w-sm -rotate-1 rounded-3xl border-2 border-[#b3dcd0] bg-[#effaf6] px-4 py-6 shadow-[0_5px_0_#c5e6de]">
+                    <p className="text-sm font-extrabold text-[#006761]">
+                      Example clue
+                    </p>
+                    <p className="my-4 flex justify-center gap-3 text-5xl sm:text-6xl">
+                      <Emoji value="🐛" />
+                      <Emoji value="🪽" />
+                      <Emoji value="🌼" />
+                    </p>
+                    <p className="font-display text-2xl font-semibold">
+                      Butterfly
+                    </p>
+                  </div>
                 </div>
               )}
             </div>

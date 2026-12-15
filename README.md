@@ -3,13 +3,13 @@
 ![Guessmoji cover](./public/assets/guessmoji-embed.png)
 
 Guessmoji is a fast emoji Pictionary game for browsers. Pick a themed category,
-show a big emoji clue, let the group guess, then reveal the answer, hint, details,
-and fun fact.
+show the group an emoji clue and offer a hint if they get stuck. You decide when
+to reveal the answer.
 
-Guessmoji includes classroom-friendly themed packs, large projector-readable clues,
-host controls, local-only preferences, static puzzle data, and a Docker image for
-self-hosting. The MVP runs without login, accounts, multiplayer, Redis, Postgres,
-or any database.
+One host runs the game from a phone, tablet, laptop or shared display. Players
+guess aloud. Use the built-in decks or make your own in **My Packs**. Packs and
+preferences stay in the host's browser. The app runs without accounts or a
+database and includes a Docker image for self-hosting.
 
 ## Table of Contents
 
@@ -29,6 +29,7 @@ or any database.
 - [Social Preview Metadata](#social-preview-metadata)
 - [Troubleshooting](#troubleshooting)
 - [Security Notes](#security-notes)
+- [Artwork, Fonts and Sound](#artwork-fonts-and-sound)
 - [Project Structure](#project-structure)
 - [Unofficial Content Notice](#unofficial-content-notice)
 
@@ -38,8 +39,9 @@ or any database.
 2. Show the emoji clue on a shared screen.
 3. Let players guess the answer.
 4. Use the hint when the group needs a nudge.
-5. Reveal the answer, details, and fun fact.
-6. Move to the next card until the category is complete.
+5. Choose **Reveal** to show the answer and any extra details.
+6. Choose **Next** for a new clue. After the last card, choose **Finish** to
+   see how many fresh clues are left, play again or choose another category.
 
 Answers stay hidden until the host reveals them. The game is designed for quick
 rounds, projector use, smartboards, Chromebooks, tablets, and phones.
@@ -51,21 +53,16 @@ rounds, projector use, smartboards, Chromebooks, tablets, and phones.
 - Classroom-friendly packs for movies, characters, shows, games, school topics,
   animals, science, landmarks, holidays, idioms, emotions, and more.
 - Random Mix mode built from a 1,299-card pool deduplicated by normalized answer.
-- Large emoji clue card for shared-screen play.
-- Hint, reveal, hide answer, next, previous, shuffle, restart, fullscreen, and timer
-  controls.
-- Settings dialog for secondary controls.
-- Completion screen with replay and category navigation.
-- Ten-card source rounds that prefer unseen cards and cycle deterministically after
-  the category pool is exhausted.
-- Ten-card Random Mix sessions with source-category metadata shown only after reveal.
-- Fresh shuffled card order each time a category starts, plus on-demand reshuffle
-  without consuming another round.
-- Local browser preferences for last category and timer length.
-- Per-category round history stored safely in local browser storage; timer changes and
-  restart do not consume another round.
-- Custom Pack Studio with browser-saved drafts, live card previews, JSON sharing,
-  and immediate play using the same host controls.
+- Category search, topic filters and a shortcut back to your last category.
+- Fullscreen clues, optional hints, host-controlled reveals and a countdown you
+  can pause. The board follows the device's reduced-motion preference.
+- Ten-card rounds drawn from clues you haven't seen. A new cycle begins once
+  you've used the deck. Shuffle and restart stay within the current round.
+- Per-category history and preferences for the timer, sound and letter shortcuts
+  saved locally when browser storage is available.
+- Custom packs with live previews, unfinished drafts, an emoji picker and
+  downloadable backups for one pack or the whole library.
+
 - Static TypeScript seed data with no database requirement.
 - Open Graph, Twitter, Discord, and Facebook-friendly preview image.
 - Dockerfile, Docker Compose, and GitHub Actions workflow for GHCR publishing.
@@ -81,7 +78,7 @@ For container deployment:
 
 - Docker with Compose support
 
-No external services are required for the MVP.
+The game serves its own fonts and artwork. The browser generates the sound.
 
 ## Install and Run Locally
 
@@ -90,17 +87,12 @@ Clone the repository and install dependencies:
 ```bash
 git clone https://github.com/<github-owner>/guessmoji.git
 cd guessmoji
-npm install
+npm ci
 npm run dev
 ```
 
-Open the local development URL:
-
-```txt
-http://localhost:3000
-```
-
-To preview a production build locally:
+Open [localhost on port 3000](http://localhost:3000). To preview a production
+build locally, stop the development server and run these commands.
 
 ```bash
 npm run build
@@ -109,22 +101,27 @@ npm start
 
 ## Controls
 
-### Host Controls
+### Hosting a round
 
-- Hint: show a pre-reveal clue.
-- Reveal Answer: show the answer, details, and fun fact.
-- Hide Answer: return the card to guessing mode.
-- Next and Previous: move through the current category.
-- Restart: return to the first card.
-- Shuffle: randomize the current category order.
-- Fullscreen: use the browser fullscreen API when available.
+**Hint** gives a nudge while the answer is hidden. **Reveal** shows the answer.
+Choose **Hide answer** to let another group guess. Use the arrow keys to revisit
+or skip a card. Open **Game settings** for shuffle, restart, the timer and audio.
+
+- Set the timer to 1–999 seconds per clue, or 0 to turn it off. Press the timer
+  to pause, resume or start it again after time runs out. Settings pause the
+  countdown. Revealing the answer stops it. Time running out never shows the answer.
+- Sound starts off on a new browser. Turn on **Sound effects** or **Background
+  music** independently and adjust the volume. The speaker button mutes both and
+  restores the previous volume. A browser may require a tap or keypress first.
+- Fullscreen is available on supported browsers. You can leave fullscreen from
+  the completion screen.
 
 ### Keyboard
 
 | Key | Action |
 | --- | --- |
 | `Space` | Reveal or hide the answer |
-| `H` | Show hint |
+| `H` | Show or hide the hint before reveal |
 | `Right Arrow` | Next puzzle |
 | `Left Arrow` | Previous puzzle |
 | `S` | Shuffle |
@@ -132,9 +129,16 @@ npm start
 | `F` | Fullscreen |
 | `Escape` | Close overlays, then hide visible hint or answer |
 
+Turn off **Letter shortcuts** in **Game settings** when using dictation or other
+tools that send keystrokes. Space, the arrow keys and Escape still work. Space
+activates a focused button. Typing in a field leaves the board alone.
+
 ## Category Discovery
 
-Use the category browser to choose a pack by theme. The current 60 source categories
+Search by name or topic. Press Escape in the search box to clear its text.
+Returning from a round keeps your search and topic in the same tab.
+
+The current 60 source categories
 are Disney Movies, Disney Princesses, Pixar, Marvel, Star Wars, DreamWorks, Video
 Game Movies, Kid TV Shows, Animated Classics, Animals, Ocean Animals, Dinosaurs,
 Birds, Insects and Bugs, Fruit, Vegetables, Desserts, Snacks, Breakfast, Sports,
@@ -147,8 +151,7 @@ Summer Fun, Beach Day, Amusement Park, Around the House, Kitchen Tools, Literal
 Phrases, Idioms, Emotions, Robots, Plants, and Harry Potter. Random Mix is the
 61st derived category choice.
 
-Every source category has an audited 10-, 20-, or 30-card ceiling; Harry Potter has 30
-cards. Random Mix pulls from the safe source pool, keeps the first occurrence of each
+Each source category has 10, 20 or 30 audited cards. Random Mix pulls from the safe source pool, keeps the first occurrence of each
 normalized answer, and starts a ten-card session without revealing a card's source
 category until the answer is revealed.
 
@@ -156,33 +159,42 @@ category until the answer is revealed.
 
 Open **My Packs** to create a game for your group:
 
-1. Create a pack and give it a name, icon, and optional description.
+1. Create a pack and name it. Add an icon and description if you like.
 2. Add cards with an answer and 1–8 emoji per clue. Choose the difficulty and
    optionally add a hint and explanation.
 3. Use the live preview to try Hint and Reveal before playing.
 4. Choose **Play pack** when every card is ready. Answers remain hidden until
-   the host reveals them; game settings and the completion screen return to My Packs.
+   the host reveals them. Use game settings or the completion screen to return
+   to My Packs.
 
-Edits save immediately in this browser, including unfinished drafts. The library
-holds up to 30 packs with up to 100 cards each. Custom packs stay separate from
-the built-in categories and Random Mix.
+Studio saves as you edit, including unfinished cards. A library can hold up to
+30 packs of 100 cards each, subject to the browser's storage quota. Custom games
+use every card in the selected pack and keep the built-in play history separate.
 
-Use **Export backup** to download a JSON file, including unfinished work. Share
-that file with another host, who can use **Import pack** to add a new copy.
-Imports never replace existing packs. The versioned file format validates field
-lengths, card counts, and difficulty, and accepts files up to 1 MB.
+### Back up and restore
 
-Packs belong to this browser and site address; they do not sync across devices.
-Clearing site data removes saved packs, so keep exported backups. Saving failures
-are shown in the studio, with export, retry, and reload options. Unsaved drafts
-remain available when navigating away and back within the app. Edit in one tab
-at a time: common cross-tab conflicts are detected, but simultaneous writes are
-not an atomic collaboration feature.
+**Export backup** in Pack details downloads the current pack, including drafts.
+For a library with several packs, use **Back up all packs**. Keep a copy outside
+the browser, especially before clearing site data or changing devices.
 
-If saved data is corrupt or from an unsupported version, Guessmoji preserves it
-and stops saving over it. Export any visible drafts first. Recovery may require
-clearing this site's browser data and importing your backups; **Reload saved
-library** only rereads the existing data and does not repair it.
+Use **Import pack** to open either JSON file. A single pack can be up to 1 MB
+and a full library backup up to 30 MB. Studio validates the entire file before
+adding new copies with fresh IDs. If the copies won't all fit, the existing
+library stays unchanged.
+
+### Recover an edit
+
+- If saving fails, keep the tab open. Export your work before reloading or
+  closing the page. You can retry a failed save after freeing browser space.
+- Edit in one tab at a time. On browsers with Web Locks, the first editing tab
+  holds the library until it leaves Studio. If a second tab has an unsaved draft,
+  use **Export backup** there. Leave Studio in the first tab, choose **Reload
+  saved library** in the second and use **Import pack** to add the exported
+  draft as a separate copy. Browsers without Web Locks compare the saved
+  snapshot before writing but cannot guarantee simultaneous edits are safe.
+- Studio preserves unreadable data and unknown versions. **Reload saved library**
+  discards the current unsaved edits after confirmation and rereads this site's
+  data. It cannot repair a damaged file. Keep backups for recovery.
 
 ## Puzzle Data
 
@@ -205,17 +217,31 @@ The seed set is static and checked into the repository: 1,320 source cards acros
 
 ## Run the Checks
 
-Run the standard verification commands:
+Use Node.js 22. After `npm ci`, run the following from the repository root.
 
 ```bash
 npm run lint
 npm run typecheck
-npm run test
+npm test
 npm run build
+npx playwright install --with-deps chromium
+npm run test:browser
 ```
 
-The Docker publishing workflow installs dependencies, runs lint, typecheck, and tests,
-then builds and publishes the container image.
+Browser tests start the production build at `127.0.0.1:3387`. Leave that port
+free. To run Chromium, Firefox and WebKit locally, install the other two engines
+and run the full suite.
+
+```bash
+npx playwright install --with-deps firefox webkit
+npm run test:browsers
+```
+
+The suite covers game and Studio workflows, accessibility checks with axe,
+responsive layouts, storage conflicts and audio interruptions. A failed journey
+leaves traces and screenshots in `test-results/`. Pull requests run the Chromium
+suite against the actual Docker image. The canonical repository publishes to
+GHCR on a qualifying push or manual release.
 
 ## Docker Compose
 
@@ -237,15 +263,15 @@ NEXT_PUBLIC_APP_URL="http://localhost:3000"
 The URL used for Open Graph and Twitter metadata is baked into an image during its
 build. Runtime `NEXT_PUBLIC_APP_URL` keeps container configuration consistent, but it
 does not rewrite metadata in an already-built image. To build a local production image
-for a deployment URL, pass the build argument explicitly:
+for a deployment URL, pass the build argument in the build command.
 
 ```bash
 docker build --build-arg NEXT_PUBLIC_APP_URL=https://guessmoji.example.com -t guessmoji:local .
 ```
 
 To build with Compose instead of pulling an image, uncomment the `build` block in
-`docker-compose.yml`; its commented `args` entry passes the value from `.env` to the
-Docker build.
+`docker-compose.yml`. Its commented `args` entry passes the value from `.env` to
+the Docker build.
 
 To update an existing Compose deployment that uses the published image, pull the new
 image and recreate the service:
@@ -256,8 +282,10 @@ docker compose up -d --force-recreate
 docker compose ps
 ```
 
-The example Compose file tracks the convenient `latest` tag. For reproducible
-deployments, replace it with an immutable commit-SHA or release tag before pulling.
+The example Compose file tracks `latest`. For a reproducible deployment, look
+up the digest of the published `sha-<full-commit-sha>` tag. Pin the image as
+`ghcr.io/<github-owner>/guessmoji@sha256:<digest>`. Keep the previous digest
+to roll back and verify the running container uses the intended image.
 
 ## Use a Published GHCR Image
 
@@ -318,8 +346,8 @@ Unraid notes:
 - When building your own production image, pass `NEXT_PUBLIC_APP_URL` as a Docker
   build argument set to the public URL. Production values must include the full
   `https://` scheme, such as `https://guessmoji.example.com`.
-- A prebuilt GHCR image carries the metadata URL from its build; setting this variable
-  only at container runtime cannot change that image's social preview tags.
+- A prebuilt image carries its original metadata URL. Set this variable at build
+  time to change the social preview tags.
 - Keep `.env` limited to safe public values unless you intentionally add secrets later.
 
 ## Social Preview Metadata
@@ -340,7 +368,7 @@ its metadata URL needs to change.
 
 If the app does not start:
 
-- Confirm dependencies are installed with `npm install`.
+- Confirm dependencies are installed with `npm ci`.
 - Confirm port `3000` is available or set `APP_PORT`.
 - Run `npm run typecheck` and `npm run build` to catch configuration issues.
 
@@ -361,7 +389,22 @@ If social previews show stale images:
 - Do not commit real secrets.
 - The provided `.env` values are safe starter defaults.
 - The app stores browser preferences and user-created pack content locally.
-- There are no accounts, server-side user records, or database credentials in the MVP.
+- Backups are ordinary JSON. Check the contents before sharing someone else's work.
+
+## Artwork, Fonts and Sound
+
+The dev and build commands prepare local SVG files in `public/emoji/` from
+[`@twemoji/svg`](https://www.npmjs.com/package/@twemoji/svg). That generated
+directory is ignored by Git. Twemoji artwork by Twitter and other contributors
+is licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+Clues fall back to text while artwork loads or for unrecognized sequences.
+The browser's emoji support affects how unusual sequences look.
+
+The local [Fredoka](./public/fonts/fredoka-license.txt),
+[Nunito](./public/fonts/nunito-license.txt) and
+[Noto Emoji](./public/fonts/noto-emoji-license.txt) fonts use the SIL Open Font
+License 1.1. Web Audio generates the original music and sound effects in the
+browser without an audio download.
 
 ## Project Structure
 
@@ -374,7 +417,10 @@ If social previews show stale images:
 ├── docker-compose.yml
 ├── public/
 │   ├── assets/
+│   ├── fonts/
 │   └── site.webmanifest
+├── scripts/
+├── tests/browser/
 └── src/
     ├── app/
     ├── components/

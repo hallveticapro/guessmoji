@@ -1,8 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getPublicAppUrl, getPublicAppUrlString } from "@/lib/public-url";
 
 describe("public URL helper", () => {
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("uses the public deployment URL when configured", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://games.example.org");
+    expect(getPublicAppUrlString()).toBe("https://games.example.org/");
+  });
+
   it("falls back to local URL when missing", () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", undefined);
     expect(getPublicAppUrl(undefined).toString()).toBe("http://localhost:3000/");
   });
 

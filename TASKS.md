@@ -8,6 +8,30 @@ Build a group-friendly web app called **Guessmoji**.
 
 Guessmoji is an emoji-based Pictionary / guessing game. A host selects a category, displays emoji clues one at a time, lets players guess the answer, then reveals the correct answer.
 
+## Shared-screen polish and reliability
+
+The December 2026 pass keeps the 60 audited source decks, ten-card rounds, versioned browser data, custom games and host-controlled reveals. It covers five routes plus the recovery states. After verification, release the reviewed change through a pull request, the protected main branch, GitHub Actions and the existing Arcane project. Verify the published digest against the running revision and exercise the public game.
+
+- [x] Reproduce incomplete history rollover, prevent overwriting a newer history format, and test round size, uniqueness and cycle behavior.
+- [x] Keep the puzzle catalog out of the shared shuffle helper and prepare each validated Studio save once.
+- [x] Verify the production bundle, patch dependencies and check the standalone container.
+- [x] Replace missing emoji glyphs, improve navigation and make categories searchable.
+- [x] Check keyboard, timer, audio, focus, reveal and replay behavior on wide and narrow screens.
+- [x] Improve editing, backup and recovery workflows without changing the saved format.
+- [x] Repeat production playtests, compare captures and record final evidence.
+- [ ] Review, merge and deploy the verified image with the previous digest recorded for rollback.
+
+The decision log is in [docs/improvements.tsv](docs/improvements.tsv).
+The standalone release candidate passed 427 unit and integration tests. The
+container passed 87 Playwright journeys across Chromium, Firefox and WebKit.
+At 1366×768 and 390×844 the catalog playthrough covered 1,320 source cards and
+ten Random Mix cards per viewport with no hidden-answer leaks, image errors or
+horizontal overflow. A same-origin rehearsal in all three browser engines
+carried a saved pack, single-pack backups, a 75-second timer and round history
+through an upgrade, rollback and second upgrade. The [README](README.md#run-the-checks) describes the
+repeatable checks. The release record belongs with the merged revision and
+published image digest.
+
 ## Current Scope Update
 
 As of 2026-06-05:

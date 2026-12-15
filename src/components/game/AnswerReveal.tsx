@@ -1,4 +1,7 @@
 import type { Puzzle } from "@/types/puzzle";
+import { Icon } from "@/components/ui/Icon";
+import { EmojiText } from "@/components/ui/Emoji";
+import styles from "./board.module.css";
 
 type AnswerRevealProps = {
   categoryName: string;
@@ -19,58 +22,52 @@ export function AnswerReveal({
   isHintVisible,
   puzzle,
 }: AnswerRevealProps) {
-  if (!isAnswerVisible && isHintVisible && puzzle.hint) {
+  if (!isAnswerVisible) {
+    if (!isHintVisible || !puzzle.hint) return null;
     return (
-      <div className="mx-auto w-full max-w-4xl rounded-[1.1rem] border-2 border-[#8bc9c3] bg-[#e1f5ef] px-5 py-4 text-[#17324d] shadow-[0_5px_0_rgba(23,50,77,0.08)]">
-        <p className="text-sm font-black uppercase tracking-normal text-[#00778d]">
-          Hint
-        </p>
-        <p className="mt-2 text-lg font-bold leading-7 text-[#17324d] [overflow-wrap:anywhere]">
-          {puzzle.hint}
+      <div className={styles.hint}>
+        <Icon name="bulb" size={24} />
+        <p>
+          <span className="sr-only">Hint. </span>
+          <EmojiText text={puzzle.hint} />
         </p>
       </div>
     );
   }
 
-  if (!isAnswerVisible) {
-    return null;
-  }
-
   return (
-    <div className="mx-auto w-full max-w-5xl rounded-[1.15rem] border-2 border-[#f0cf74] bg-[#fff6d8] p-5 text-[#17324d] shadow-[0_6px_0_rgba(23,50,77,0.08)]">
-      <p className="text-sm font-black uppercase tracking-normal text-[#8a6500]">
-        Answer
-      </p>
-      <h2 className="mt-2 text-4xl font-black tracking-normal [overflow-wrap:anywhere] sm:text-5xl">
-        {puzzle.answer}
+    <div className={styles.answer}>
+      <h2>
+        <EmojiText text={puzzle.answer} />
       </h2>
-
-      <dl className="mt-5 grid gap-x-6 gap-y-3 text-base [overflow-wrap:anywhere] sm:grid-cols-3">
+      <dl className={styles.metadata}>
         <div>
-          <dt className="font-black text-slate-700">Category</dt>
-          <dd>{categoryName}</dd>
+          <dt className="sr-only">Category</dt>
+          <dd>
+            <EmojiText text={categoryName} />
+          </dd>
         </div>
         <div>
-          <dt className="font-black text-slate-700">Difficulty</dt>
+          <dt className="sr-only">Difficulty</dt>
           <dd>{difficultyLabels[puzzle.difficulty]}</dd>
         </div>
         {puzzle.details && (
           <div>
-            <dt className="font-black text-slate-700">Details</dt>
-            <dd>{puzzle.details}</dd>
+            <dt className="sr-only">Details</dt>
+            <dd>
+              <EmojiText text={puzzle.details} />
+            </dd>
           </div>
         )}
       </dl>
-
       {puzzle.explanation && (
-        <p className="mt-5 text-base leading-7 text-[#435762] [overflow-wrap:anywhere]">
-          {puzzle.explanation}
+        <p>
+          <EmojiText text={puzzle.explanation} />
         </p>
       )}
-
       {puzzle.funFact && (
-        <p className="mt-3 text-base leading-7 text-[#435762]">
-          <span className="font-black">Fun fact:</span> {puzzle.funFact}
+        <p className={styles.fact}>
+          <strong>Fun fact</strong> <EmojiText text={puzzle.funFact} />
         </p>
       )}
     </div>

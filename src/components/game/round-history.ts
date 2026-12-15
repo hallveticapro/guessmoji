@@ -1,4 +1,5 @@
 import type { Puzzle } from "@/types/puzzle";
+import { samplePuzzles } from "@/lib/shuffle";
 
 export const SOURCE_CATEGORY_ROUND_COUNT = 10;
 
@@ -36,21 +37,38 @@ export function selectCategoryRound(
 ): CategoryRoundSelection {
   const uniquePool = uniquePuzzlesById(puzzlePool);
   const normalizedSeenIds = normalizeSeenPuzzleIds(seenIds, uniquePool);
-  const poolIds = uniquePool.map((puzzle) => puzzle.id);
+  const safeCount = Number.isFinite(count)
+    ? Math.min(uniquePool.length, Math.max(0, Math.floor(count)))
+    : 0;
+
+  if (safeCount === 0) {
+    return { puzzles: [], seenIds: normalizedSeenIds, didResetCycle: false };
+  }
+
   const seenIdSet = new Set(normalizedSeenIds);
-  const didResetCycle =
-    poolIds.length > 0 && poolIds.every((id) => seenIdSet.has(id));
+  const didResetCycle = normalizedSeenIds.length === uniquePool.length;
   const cycleSeenIds = didResetCycle ? [] : normalizedSeenIds;
-  const cycleSeenIdSet = new Set(cycleSeenIds);
-  const unseenPuzzles = uniquePool.filter(
-    (puzzle) => !cycleSeenIdSet.has(puzzle.id),
+  const selectedPuzzles = samplePuzzles(
+    uniquePool.filter((puzzle) => didResetCycle || !seenIdSet.has(puzzle.id)),
+    safeCount,
+    random,
   );
-
-  shuffleWithRandomness(unseenPuzzles, random);
-
-  const safeCount = Number.isFinite(count) ? Math.max(0, Math.floor(count)) : 0;
-  const selectedPuzzles = unseenPuzzles.slice(0, safeCount);
   const selectedIds = selectedPuzzles.map((puzzle) => puzzle.id);
+
+  if (selectedPuzzles.length < safeCount) {
+    const selectedIdSet = new Set(selectedIds);
+    const nextCyclePuzzles = samplePuzzles(
+      uniquePool.filter((puzzle) => !selectedIdSet.has(puzzle.id)),
+      safeCount - selectedPuzzles.length,
+      random,
+    );
+
+    return {
+      puzzles: [...selectedPuzzles, ...nextCyclePuzzles],
+      seenIds: nextCyclePuzzles.map((puzzle) => puzzle.id),
+      didResetCycle: true,
+    };
+  }
 
   return {
     puzzles: selectedPuzzles,
@@ -73,20 +91,4 @@ function uniquePuzzlesById(puzzlePool: readonly Puzzle[]): Puzzle[] {
   }
 
   return uniquePuzzles;
-}
-
-function shuffleWithRandomness(puzzles: Puzzle[], random: () => number): void {
-  for (let index = 0; index < puzzles.length - 1; index += 1) {
-    const remainingCount = puzzles.length - index;
-    const randomValue = random();
-    const boundedRandom = Number.isFinite(randomValue)
-      ? Math.min(1 - Number.EPSILON, Math.max(0, randomValue))
-      : 0;
-    const swapIndex = index + Math.floor(boundedRandom * remainingCount);
-
-    [puzzles[index], puzzles[swapIndex]] = [
-      puzzles[swapIndex],
-      puzzles[index],
-    ];
-  }
 }
