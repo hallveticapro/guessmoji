@@ -107,3 +107,4 @@
 2026-12-14 19:21: Prevent a saved timer from restarting on a fast reveal and keep the host controls in place at startup.
 2026-12-14 19:21: Group the words between emoji and check every built-in clue and reveal against bundled artwork.
 2026-12-14 19:25: Trim editorial data from the play route and give invalid links a clear way back to the game.
+2026-12-14 19:32: Back up the whole Studio library in one file and restore it as checked copies without overwriting existing packs.

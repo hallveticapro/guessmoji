@@ -7,7 +7,7 @@ import {
   CUSTOM_PACKS_STORAGE_KEY,
   MAX_PACKS,
   createEmptyPack,
-  importPack as parseImport,
+  importBackup as parseImport,
   readPackLibrary,
   preparePackLibrary,
 } from "@/lib/custom-packs";
@@ -265,8 +265,8 @@ export function useCustomPacks() {
     [edit],
   );
 
-  const importPack = useCallback(
-    (text: string): CustomPack => {
+  const importBackup = useCallback(
+    (text: string): CustomPack[] => {
       if (!current.current.ready)
         throw new Error(
           "Wait for your library to load before importing a pack.",
@@ -275,9 +275,14 @@ export function useCustomPacks() {
         throw new Error(
           `Your library is full. You can keep up to ${MAX_PACKS} packs.`,
         );
-      const pack = parseImport(text);
-      edit([...current.current.packs, pack]);
-      return pack;
+      const packs = parseImport(text);
+      const room = MAX_PACKS - current.current.packs.length;
+      if (packs.length > room)
+        throw new Error(
+          `This backup has ${packs.length} packs, but there’s room for ${room}. Try another browser or import individual packs.`,
+        );
+      edit([...current.current.packs, ...packs]);
+      return packs;
     },
     [edit],
   );
@@ -321,7 +326,7 @@ export function useCustomPacks() {
     createPack,
     updatePack,
     deletePack,
-    importPack,
+    importBackup,
     reload,
     retrySave,
   };

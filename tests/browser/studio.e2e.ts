@@ -232,3 +232,105 @@ test("a damaged library stays byte-for-byte intact while a draft is recovered", 
     await page.evaluate((key) => localStorage.getItem(key), storageKey),
   ).toBe("{corrupted");
 });
+
+test("one backup restores all drafts in a new browser without changing existing packs", async ({
+  page,
+  browser,
+}) => {
+  await createPack(page);
+  await button(page, "Add card").click();
+  await page
+    .getByPlaceholder("What should players guess?")
+    .fill("Northern lights");
+  await button(page, "New pack").click();
+  await name(page).fill("Desert wildlife");
+  await expect(saved(page)).toBeVisible();
+  const downloads: string[] = [];
+  page.on("download", (item) => downloads.push(item.suggestedFilename()));
+  const done = page.waitForEvent("download");
+  await button(page, "Back up all packs").click();
+  const file = await done;
+  expect(file.suggestedFilename()).toBe("guessmoji-library.json");
+  const bytes = await readFile(await file.path());
+  const original = JSON.parse(bytes.toString()).packs;
+  expect(original.map((item: { name: string }) => item.name)).toEqual([
+    "Sky watch",
+    "Desert wildlife",
+  ]);
+  const destination = await browser.newPage({
+    baseURL: new URL(page.url()).origin,
+  });
+  try {
+    await createPack(destination);
+    await name(destination).fill("My existing library");
+    await expect(saved(destination)).toBeVisible();
+    await destination.locator("input[type=file]").setInputFiles({
+      name: file.suggestedFilename(),
+      mimeType: "application/json",
+      buffer: bytes,
+    });
+    await expect(
+      destination.getByText(/2 packs imported as new copies/),
+    ).toBeVisible();
+    await expect(saved(destination)).toBeVisible();
+    await destination.reload();
+    await expect(name(destination)).toHaveValue("Sky watch");
+    await expect(
+      destination.getByPlaceholder("What should players guess?"),
+    ).toHaveValue("Northern lights");
+    await expect(button(destination, "Play pack")).toBeDisabled();
+    const restored = await destination.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key)!).packs,
+      storageKey,
+    );
+    expect(restored.map((p: { name: string }) => p.name)).toEqual([
+      "My existing library",
+      "Sky watch",
+      "Desert wildlife",
+    ]);
+    expect(restored[1].id).not.toEqual(original[0].id);
+    expect(restored[1].cards[0].id).not.toEqual(original[0].cards[0].id);
+    expect(downloads).toEqual(["guessmoji-library.json"]);
+  } finally {
+    await destination.close();
+  }
+});
+
+test("a delayed file read cannot edit the library after leaving Studio", async ({
+  page,
+}) => {
+  await createPack(page);
+  const backup = await exportPack(page);
+  await page.evaluate(() => {
+    const original = File.prototype.text;
+    File.prototype.text = async function () {
+      const contents = await original.call(this);
+      await new Promise((resolve) =>
+        window.addEventListener("resume-test-import", resolve, { once: true }),
+      );
+      return contents;
+    };
+  });
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "draft.json",
+      mimeType: "application/json",
+      buffer: Buffer.from(JSON.stringify(backup)),
+    });
+  await expect(button(page, "Importing…")).toBeDisabled();
+  await page.getByRole("link", { name: "Categories", exact: true }).click();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await page.evaluate(() =>
+    window.dispatchEvent(new Event("resume-test-import")),
+  );
+  await page.getByRole("link", { name: "My Packs", exact: true }).click();
+  await expect(name(page)).toHaveValue("Sky watch");
+  await expect(page.getByText("1 / 30", { exact: true })).toBeVisible();
+  expect(
+    await page.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key)!).packs.length,
+      storageKey,
+    ),
+  ).toBe(1);
+});

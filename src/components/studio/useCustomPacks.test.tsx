@@ -7,6 +7,7 @@ import {
   CUSTOM_PACKS_STORAGE_KEY,
   createEmptyPack,
   exportPack,
+  exportLibraryBackup,
   MAX_PACKS,
   readPackLibrary,
   serializePackLibrary,
@@ -643,6 +644,37 @@ describe("custom library persistence", () => {
     );
   });
 
+  it("imports an entire backup in a single write or leaves the current library alone", () => {
+    const original = Array.from({ length: MAX_PACKS - 2 }, () =>
+      createEmptyPack(),
+    );
+    window.localStorage.setItem(
+      CUSTOM_PACKS_STORAGE_KEY,
+      serializePackLibrary(original),
+    );
+    mount();
+    const drafts = [
+      { ...createEmptyPack(), name: "Comets" },
+      { ...createEmptyPack(), name: "Stars" },
+    ];
+    const written = vi.spyOn(Storage.prototype, "setItem");
+    const tooMany = exportLibraryBackup([...drafts, createEmptyPack()]);
+    expect(() => library.importBackup(tooMany)).toThrow(/room/);
+    const bad = JSON.parse(exportLibraryBackup(drafts));
+    bad.packs[1].cards = [{ difficulty: "wrong" }];
+    expect(() => library.importBackup(JSON.stringify(bad))).toThrow(
+      /difficulty/,
+    );
+    expect(written).not.toHaveBeenCalled();
+    expect(library.packs).toEqual(original);
+    act(() => {
+      library.importBackup(exportLibraryBackup(drafts));
+    });
+    expect(written).toHaveBeenCalledTimes(1);
+    expect(savedNames().slice(-2)).toEqual(["Comets", "Stars"]);
+    expect(library.packs.slice(0, -2)).toEqual(original);
+  });
+
   it("rejects malformed imports and full libraries without changing saved packs", () => {
     const full = Array.from({ length: MAX_PACKS }, () => createEmptyPack());
     window.localStorage.setItem(
@@ -650,7 +682,7 @@ describe("custom library persistence", () => {
       serializePackLibrary(full),
     );
     mount();
-    expect(() => library.importPack(exportPack(createEmptyPack()))).toThrow(
+    expect(() => library.importBackup(exportPack(createEmptyPack()))).toThrow(
       /full/,
     );
     act(() => {
@@ -659,10 +691,10 @@ describe("custom library persistence", () => {
     expect(library.packs).toHaveLength(MAX_PACKS);
     act(() => library.deletePack(full[0].id));
     const before = window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY);
-    expect(() => library.importPack("bad JSON")).toThrow();
+    expect(() => library.importBackup("bad JSON")).toThrow();
     expect(window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY)).toBe(before);
     act(() => {
-      library.importPack(
+      library.importBackup(
         exportPack({ ...createEmptyPack(), name: "Imported" }),
       );
     });

@@ -4,7 +4,6 @@ import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import {
   createEmptyCard,
-  exportPack,
   getCardProblems,
   MAX_CARDS,
   MAX_CLUE_EMOJI,
@@ -15,6 +14,7 @@ import { Emoji, EmojiText } from "@/components/ui/Emoji";
 import { clueGlyphs } from "@/lib/emoji";
 import type { CustomCard, CustomPack } from "@/types/custom-pack";
 import { PackPreview } from "./PackPreview";
+import { downloadPack } from "./backup";
 import {
   fieldClass,
   quietButtonClass,
@@ -64,23 +64,6 @@ const emojiChoices = [
   ["💡", "Light bulb"],
   ["🧩", "Puzzle piece"],
 ] as const;
-
-export function downloadPack(pack: CustomPack) {
-  const blob = new Blob([exportPack(pack)], { type: "application/json" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `${
-    pack.name
-      .trim()
-      .replace(/[^a-z0-9_-]/gi, "-")
-      .slice(0, 80) || "guessmoji-pack"
-  }.json`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 
 export function PackEditor({
   pack,

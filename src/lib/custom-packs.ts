@@ -18,6 +18,7 @@ export const PACK_LIMITS = {
 } as const;
 const VERSION = 1;
 const FORMAT = "guessmoji-custom-pack";
+const LIBRARY_FORMAT = "guessmoji-custom-library";
 const MAX_LIBRARY_BYTES = MAX_IMPORT_BYTES * MAX_PACKS;
 
 function newId(): string {
@@ -126,8 +127,17 @@ function parsePack(value: unknown): CustomPack {
   };
 }
 
+function exceedsByteLimit(text: string, limit: number): boolean {
+  // Each UTF-16 code unit encodes to at most three UTF-8 bytes.
+  return (
+    text.length > limit ||
+    (text.length > limit / 3 &&
+      new TextEncoder().encode(text).byteLength > limit)
+  );
+}
+
 function parseJson(text: string, limit: number): unknown {
-  if (new TextEncoder().encode(text).byteLength > limit)
+  if (exceedsByteLimit(text, limit))
     throw new Error(
       `File is too large. Maximum size is ${limit.toLocaleString()} bytes.`,
     );
@@ -139,28 +149,84 @@ function parseJson(text: string, limit: number): unknown {
 }
 
 export function exportPack(pack: CustomPack): string {
-  return JSON.stringify(
-    { format: FORMAT, version: VERSION, pack: parsePack(pack) },
-    null,
-    2,
-  );
+  const row = { format: FORMAT, version: VERSION, pack: parsePack(pack) };
+  const formatted = JSON.stringify(row, null, 2);
+  if (!exceedsByteLimit(formatted, MAX_IMPORT_BYTES)) return formatted;
+  return JSON.stringify({ ...row, pack: withFreshIds(row.pack) });
 }
 
 export function importPack(text: string): CustomPack {
-  const row = object(parseJson(text, MAX_IMPORT_BYTES), "Pack file");
+  return importSingle(object(parseJson(text, MAX_IMPORT_BYTES), "Pack file"));
+}
+
+function importSingle(row: Record<string, unknown>) {
   if (row.format !== FORMAT)
     throw new Error("This is not a Guessmoji custom pack file.");
   if (row.version !== VERSION)
     throw new Error("This pack file uses an unsupported version.");
-  const pack = parsePack(row.pack);
-  const now = Date.now();
+  return copyPack(parsePack(row.pack));
+}
+
+function withFreshIds(pack: CustomPack): CustomPack {
   return {
     ...pack,
     id: newId(),
     cards: pack.cards.map((card) => ({ ...card, id: newId() })),
-    createdAt: now,
-    updatedAt: now,
   };
+}
+
+function copyPack(pack: CustomPack): CustomPack {
+  const now = Date.now();
+  return { ...withFreshIds(pack), createdAt: now, updatedAt: now };
+}
+
+export function exportLibraryBackup(packs: CustomPack[]): string {
+  if (!packs.length) throw new Error("There are no packs to back up.");
+  const row = {
+    format: LIBRARY_FORMAT,
+    version: VERSION,
+    packs: parseLibraryPacks(packs),
+  };
+  const backup = JSON.stringify(row);
+  if (!exceedsByteLimit(backup, MAX_LIBRARY_BYTES)) return backup;
+  return JSON.stringify({ ...row, packs: row.packs.map(withFreshIds) });
+}
+
+export async function readBackupFile(file: Blob): Promise<string> {
+  if (file.size > MAX_LIBRARY_BYTES)
+    throw new Error(
+      "This file is too large. A library backup can be up to 30 MB.",
+    );
+  if (
+    file.size > MAX_IMPORT_BYTES &&
+    !(await file.slice(0, 512).text()).includes(LIBRARY_FORMAT)
+  )
+    throw new Error(
+      "Choose a single-pack file up to 1 MB or a library backup.",
+    );
+  return file.text();
+}
+
+export function importBackup(text: string): CustomPack[] {
+  const large = exceedsByteLimit(text, MAX_IMPORT_BYTES);
+  if (large && !text.slice(0, 512).includes(LIBRARY_FORMAT))
+    throw new Error("This pack file is too large. Choose a file up to 1 MB.");
+  const row = object(
+    parseJson(text, large ? MAX_LIBRARY_BYTES : MAX_IMPORT_BYTES),
+    "Backup",
+  );
+  if (row.format !== LIBRARY_FORMAT) {
+    if (large)
+      throw new Error("This pack file is too large. Choose a file up to 1 MB.");
+    return [importSingle(row)];
+  }
+  if (row.version !== VERSION)
+    throw new Error(
+      "This library backup uses an unsupported format or version.",
+    );
+  const packs = parseLibraryPacks(row.packs);
+  if (!packs.length) throw new Error("This library backup contains no packs.");
+  return packs.map(copyPack);
 }
 
 export function readPackLibrary(raw: string | null): CustomPack[] {
@@ -190,7 +256,7 @@ export function preparePackLibrary(packs: CustomPack[]): {
 } {
   const safePacks = parseLibraryPacks(packs);
   const serialized = JSON.stringify({ version: VERSION, packs: safePacks });
-  if (new TextEncoder().encode(serialized).byteLength > MAX_LIBRARY_BYTES)
+  if (exceedsByteLimit(serialized, MAX_LIBRARY_BYTES))
     throw new Error("The saved library is too large.");
   return { packs: safePacks, serialized };
 }

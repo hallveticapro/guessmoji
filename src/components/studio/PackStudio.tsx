@@ -1,9 +1,10 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { MAX_IMPORT_BYTES, MAX_PACKS } from "@/lib/custom-packs";
+import { MAX_PACKS, readBackupFile } from "@/lib/custom-packs";
 import { useCustomPacks } from "./useCustomPacks";
-import { PackEditor, downloadPack } from "./PackEditor";
+import { PackEditor } from "./PackEditor";
+import { downloadLibrary } from "./backup";
 import { primaryButtonClass, quietButtonClass, panelClass } from "./styles";
 import { Icon } from "@/components/ui/Icon";
 import { Emoji, EmojiText } from "@/components/ui/Emoji";
@@ -82,19 +83,36 @@ export function PackStudio() {
     }
   }
 
+  function backupLibrary() {
+    try {
+      downloadLibrary(library.packs);
+      setImportError(null);
+      setNotice(
+        "Backup started. Use Import pack to restore copies from this file.",
+      );
+    } catch {
+      setNotice(null);
+      setImportError(
+        "Couldn’t download the library. Export individual packs to keep a copy.",
+      );
+    }
+  }
+
   async function readImport(file: File | undefined) {
     if (!file) return;
     setImportError(null);
     setNotice(null);
     setImporting(true);
     try {
-      if (file.size > MAX_IMPORT_BYTES)
-        throw new Error("Choose a pack file smaller than 1 MB.");
-      const imported = library.importPack(await file.text());
-      selectPack(imported.id);
+      const text = await readBackupFile(file);
+      if (!inputRef.current?.isConnected) return;
+      const imported = library.importBackup(text);
+      selectPack(imported[0].id);
       setPackSearch("");
       setNotice(
-        "Pack imported as a new copy. Your existing packs are unchanged.",
+        imported.length === 1
+          ? "Pack imported as a new copy. Your existing packs are unchanged."
+          : `${imported.length} packs imported as new copies. Your existing packs are unchanged.`,
       );
     } catch (error) {
       setImportError(
@@ -151,18 +169,7 @@ export function PackStudio() {
                       type="button"
                       className={quietButtonClass}
                       disabled={library.packs.length === 0}
-                      onClick={() => {
-                        try {
-                          library.packs.forEach(downloadPack);
-                          setNotice(
-                            "Backup downloads started for all packs. Allow multiple downloads if your browser asks.",
-                          );
-                        } catch {
-                          setImportError(
-                            "Backups could not be downloaded. Please try again.",
-                          );
-                        }
-                      }}
+                      onClick={backupLibrary}
                     >
                       Back up all packs
                     </button>
@@ -247,7 +254,7 @@ export function PackStudio() {
                   type="file"
                   accept=".json,application/json"
                   className="hidden"
-                  aria-label="Import a Guessmoji pack backup"
+                  aria-label="Import a Guessmoji pack or library backup"
                   onChange={(event) => {
                     void readImport(event.target.files?.[0]);
                   }}
@@ -258,9 +265,19 @@ export function PackStudio() {
                   </p>
                 )}
                 <p className="mt-4 text-sm leading-5 text-[#445d70]">
-                  Packs stay in this browser. Export a backup to share or move
-                  one.
+                  Packs stay in this browser. You can import a single pack or a
+                  library backup.
                 </p>
+                {!needsRecovery && library.packs.length > 1 && (
+                  <button
+                    type="button"
+                    className="inline-flex min-h-11 items-center gap-2 text-sm font-extrabold text-[#006761] hover:underline"
+                    onClick={backupLibrary}
+                  >
+                    <Icon name="download" size={17} />
+                    Back up all packs
+                  </button>
+                )}
                 {library.packs.length > 5 && (
                   <label className="mt-4 block text-sm font-bold">
                     Find a pack
