@@ -14,3 +14,11 @@ test-results
 *.pem
 
 public/emoji
+
+.github
+.worktrees
+.superpowers
+docs
+*.md
+*.tsbuildinfo
+docker-compose.yml

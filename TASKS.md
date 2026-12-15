@@ -14,7 +14,7 @@ The December 2026 pass keeps the 60 audited source decks, ten-card rounds, versi
 
 - [x] Reproduce incomplete history rollover, prevent overwriting a newer history format, and test round size, uniqueness and cycle behavior.
 - [x] Keep the puzzle catalog out of the shared shuffle helper and prepare each validated Studio save once.
-- [ ] Verify the production bundle, patch dependencies and check the standalone container.
+- [x] Verify the production bundle, patch dependencies and check the standalone container.
 - [x] Replace missing emoji glyphs, improve navigation and make categories searchable.
 - [x] Check keyboard, timer, audio, focus, reveal and replay behavior on wide and narrow screens.
 - [x] Improve editing, backup and recovery workflows without changing the saved format.

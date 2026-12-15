@@ -116,3 +116,4 @@
 2026-12-14 19:46: Keep the host’s filters on return from a game and refresh the last-played link when another tab changes it.
 2026-12-14 19:50: Offer a keyboard setting for dictation and read the whole timer value. Blocked preferences leave the current game usable.
 2026-12-14 19:56: Show readable emoji while artwork loads and prepare the next clue during the current one on ordinary connections.
+2026-12-14 19:57: Exercise the Docker image in Chromium on pull requests, pin the workflow actions and publish a full commit tag alongside the original tags.
