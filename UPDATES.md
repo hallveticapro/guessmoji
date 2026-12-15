@@ -122,3 +122,4 @@
 2026-12-14 20:13: Remove redundant comments after an independent check of the changed code and compiler output.
 2026-12-14 20:17: Fit joined emoji that expand into multiple native symbols, including when the browser cannot load clue artwork.
 2026-12-14 20:25: Keep Studio searches accessible after deleting items and add continuation, play and draft-recovery actions below the card preview.
+2026-12-14 20:37: Require explicit backup and import after a Studio editing conflict so a stale second tab cannot overwrite the final saved copy.

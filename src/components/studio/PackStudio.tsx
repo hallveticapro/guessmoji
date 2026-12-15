@@ -177,7 +177,8 @@ export function PackStudio() {
                     >
                       Back up all packs
                     </button>
-                    {library.saveState !== "conflict" && (
+                    {(library.saveState === "unavailable" ||
+                      library.saveState === "unsaved") && (
                       <button
                         type="button"
                         className={quietButtonClass}

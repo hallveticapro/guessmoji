@@ -179,9 +179,9 @@ describe("custom library persistence", () => {
       await act(async () => root.unmount());
       expect(locks.held()).toBe(false);
       act(() => other.retrySave());
-      await locks.grant();
+      expect(locks.queued()).toBe(0);
       expect(other.packs[0].name).toBe("Kept editing");
-      expect(other.saveState).toBe("conflict");
+      expect(other.saveState).toBe("busy");
       expect(savedNames()).toEqual(["First tab edit"]);
       expect(library.packs[0].name).toBe("First tab edit");
       expect(library.saveState).toBe("saved");

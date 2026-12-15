@@ -194,7 +194,7 @@ test("a competing editor can export a draft while the first editor saves", async
   await expect(name(reader)).toHaveValue("Orion");
 });
 
-test("the other editor can explicitly retry after an unchanged handoff", async ({
+test("a second editor can keep their draft as a separate pack after a handoff", async ({
   page,
   context,
 }) => {
@@ -203,13 +203,38 @@ test("the other editor can explicitly retry after an unchanged handoff", async (
   await other.goto(page.url());
   await expect(name(other)).toHaveValue("Sky watch");
   await name(other).fill("Next sky");
-  await expect(button(other, "Retry saving")).toBeVisible();
+  await expect(other.getByRole("main").getByRole("alert")).toContainText(
+    "Another tab is editing your library",
+  );
+  await expect(button(other, "Retry saving")).toHaveCount(0);
   await page.getByRole("link", { name: "Categories", exact: true }).click();
   await expect(page.getByRole("searchbox")).toBeVisible();
-  await button(other, "Retry saving").click();
+
+  await name(other).fill("Next sky draft");
+  const backup = await exportPack(other);
+  expect(backup.pack.name).toBe("Next sky draft");
+  await expect(button(other, "Retry saving")).toHaveCount(0);
+  other.once("dialog", (dialog) => dialog.accept());
+  await button(other, "Reload saved library").click();
+  await expect(name(other)).toHaveValue("Sky watch");
+  await other.locator("input[type=file]").setInputFiles({
+    name: "draft.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
+  await expect(other.getByText(/imported as a new copy/)).toBeVisible();
   await expect(saved(other)).toBeVisible();
   await other.reload();
-  await expect(name(other)).toHaveValue("Next sky");
+  await expect(name(other)).toHaveValue("Next sky draft");
+  const copies = await other.evaluate(
+    (key) => JSON.parse(localStorage.getItem(key)!).packs,
+    storageKey,
+  );
+  expect(copies.map((p: { name: string }) => p.name)).toEqual([
+    "Sky watch",
+    "Next sky draft",
+  ]);
+  expect(copies[1].id).not.toBe(copies[0].id);
 });
 
 test("a damaged library stays byte-for-byte intact while a draft is recovered", async ({

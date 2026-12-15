@@ -106,13 +106,17 @@ export function useCustomPacks() {
       ...current.current,
       saveState: "conflict",
       error:
-        "This tab kept your draft. Export it before reloading the library saved in the other tab.",
+        "This tab kept your draft. Use Export backup to keep a copy. Reload the saved library, then use Import pack to add your copy.",
     });
   }, [publish, writer]);
 
   const persist = useCallback(
     (packs: CustomPack[], serialized: string) => {
-      if (current.current.saveState === "conflict") return;
+      if (
+        current.current.saveState === "busy" ||
+        current.current.saveState === "conflict"
+      )
+        return;
       if (blocked.current || expectedRaw.current === undefined) {
         publish({
           ...current.current,
@@ -146,7 +150,7 @@ export function useCustomPacks() {
             packs,
             saveState: "busy",
             error:
-              "To save here, leave My Packs in the other tab and retry. You can export this draft at any time.",
+              "Use Export backup to keep this draft. After leaving My Packs in the other tab, reload the saved library and use Import pack to add your copy.",
           }),
         failed,
         write: () => {
@@ -173,8 +177,7 @@ export function useCustomPacks() {
       dirty.current = true;
       publish({ ...current.current, packs: prepared.packs });
       if (refreshOnBlur.current) conflict();
-      else if (current.current.saveState !== "busy")
-        persist(prepared.packs, prepared.serialized);
+      else persist(prepared.packs, prepared.serialized);
     },
     [conflict, persist, publish],
   );
