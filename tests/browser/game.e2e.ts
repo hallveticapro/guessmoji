@@ -73,6 +73,24 @@ test("keyboard hosting leaves settings, ordinary controls and browser shortcuts 
   await expect(play).toHaveAttribute("data-face", "clue");
 });
 
+async function checkResponsiveArt(page: Page, prefix: string) {
+  const result = await page
+    .locator("main picture img")
+    .evaluate(async (img: HTMLImageElement, prefix) => {
+      await img.decode();
+      const assets = (
+        performance.getEntriesByType("resource") as PerformanceResourceTiming[]
+      ).filter((asset) => new URL(asset.name).pathname.startsWith(prefix));
+      return {
+        selected: img.currentSrc,
+        files: [...new Set(assets.map((asset) => asset.name))],
+        transfers: assets.filter((asset) => asset.transferSize > 0).length,
+      };
+    }, prefix);
+  expect(result.files).toEqual([result.selected]);
+  expect(result.transfers).toBeLessThanOrEqual(1);
+}
+
 test("host controls stay reachable through a complete landscape round and replay", async ({
   page,
 }) => {
@@ -98,6 +116,7 @@ test("host controls stay reachable through a complete landscape round and replay
   await expect(
     page.getByRole("link", { name: "Return to Categories" }),
   ).toBeInViewport({ ratio: 1 });
+  await checkResponsiveArt(page, "/assets/guessmoji-celebration");
   await button(page, "Play Again").click();
   await expect(page.getByText("1 / 10", { exact: false })).toBeVisible();
   await expect(button(page, "Reveal")).toBeVisible();
@@ -379,4 +398,32 @@ test("a slow emoji response leaves a readable clue without disclosing the answer
   } finally {
     release();
   }
+});
+
+test("both ways to start a game fit on a short landscape screen", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.goto("/categories");
+  await page.getByRole("link", { name: "Guessmoji home" }).click();
+  await checkResponsiveArt(page, "/assets/guessmoji-mascot");
+  await page.evaluate(() => document.fonts.ready);
+  for (const [width, height] of [
+    [568, 320],
+    [667, 375],
+    [914, 412],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await checkViewport(page);
+    const main = page.getByRole("main");
+    for (const name of ["Choose a category", "Random Mix"]) {
+      const link = main.getByRole("link", { name, exact: true });
+      await expect(link).toBeInViewport({ ratio: 1 });
+      expect((await link.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+    }
+    const art = page.locator("main picture img").first();
+    await expect(art).toBeInViewport({ ratio: 0.95 });
+  }
+  await page.getByRole("link", { name: "Random Mix", exact: true }).click();
+  await expect(button(page, "Reveal")).toBeVisible();
 });

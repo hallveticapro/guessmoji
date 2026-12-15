@@ -117,3 +117,4 @@
 2026-12-14 19:50: Offer a keyboard setting for dictation and read the whole timer value. Blocked preferences leave the current game usable.
 2026-12-14 19:56: Show readable emoji while artwork loads and prepare the next clue during the current one on ordinary connections.
 2026-12-14 19:57: Exercise the Docker image in Chromium on pull requests, pin the workflow actions and publish a full commit tag alongside the original tags.
+2026-12-14 20:10: Fit home controls on short screens, trim illustration downloads and add a matching vector icon and manifest colors.

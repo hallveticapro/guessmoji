@@ -307,15 +307,21 @@ export function GameBoard({
     return (
       <section data-game="" className={styles.end}>
         <div className={styles.celebration}>
-          <Image
-            className={styles.trophy}
-            src="/assets/guessmoji-celebration.webp"
-            alt=""
-            unoptimized
-            width={750}
-            height={500}
-            loading="eager"
-          />
+          <picture className={styles.trophy}>
+            <source
+              type="image/avif"
+              srcSet="/assets/guessmoji-celebration.avif"
+            />
+            <Image
+              className="h-auto w-full"
+              src="/assets/guessmoji-celebration.webp"
+              alt=""
+              unoptimized
+              width={750}
+              height={500}
+              loading="lazy"
+            />
+          </picture>
           <p className={styles.kicker}>{hasMore ? category.name : label}</p>
           <h1 tabIndex={-1} ref={focusOnCompletion}>
             You finished{" "}
