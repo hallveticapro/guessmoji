@@ -311,13 +311,11 @@ test("a delayed file read cannot edit the library after leaving Studio", async (
       return contents;
     };
   });
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "draft.json",
-      mimeType: "application/json",
-      buffer: Buffer.from(JSON.stringify(backup)),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "draft.json",
+    mimeType: "application/json",
+    buffer: Buffer.from(JSON.stringify(backup)),
+  });
   await expect(button(page, "Importing…")).toBeDisabled();
   await page.getByRole("link", { name: "Categories", exact: true }).click();
   await expect(page.getByRole("searchbox")).toBeVisible();
@@ -333,4 +331,42 @@ test("a delayed file read cannot edit the library after leaving Studio", async (
       storageKey,
     ),
   ).toBe(1);
+});
+
+test("an incoming save between selection and typing preserves both names", async ({
+  page,
+  context,
+}) => {
+  await createPack(page);
+  const other = await context.newPage();
+  await other.goto(page.url());
+  await expect(name(other)).toHaveValue("Sky watch");
+  await name(other).focus();
+  await name(other).selectText();
+  await expect(name(other)).toBeFocused();
+  await other.evaluate(() => {
+    window.addEventListener(
+      "storage",
+      () => {
+        document.body.dataset.received = "yes";
+      },
+      { once: true },
+    );
+  });
+  await name(page).fill("Orion");
+  await expect(saved(page)).toBeVisible();
+  await expect(other.locator("body")).toHaveAttribute("data-received", "yes");
+  await expect(name(other)).toHaveValue("Sky watch");
+  await other.keyboard.insertText("Vega");
+  await expect(name(other)).toHaveValue("Vega");
+  await expect(other.getByRole("main").getByRole("alert")).toContainText(
+    "Another tab changed your library",
+  );
+  expect((await exportPack(other)).pack.name).toBe("Vega");
+  expect(
+    await page.evaluate(
+      (key) => JSON.parse(localStorage.getItem(key)!).packs[0].name,
+      storageKey,
+    ),
+  ).toBe("Orion");
 });

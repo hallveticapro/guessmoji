@@ -554,6 +554,72 @@ describe("custom library persistence", () => {
     expect(library.saveState).toBe("saved");
   });
 
+  it.each(["input", "textarea", "select"])(
+    "refreshes a clean %s only after editing focus leaves",
+    (field) => {
+      const original = { ...createEmptyPack(), name: "Original" };
+      window.localStorage.setItem(
+        CUSTOM_PACKS_STORAGE_KEY,
+        serializePackLibrary([original]),
+      );
+      mount();
+      const editor = document.createElement("div");
+      editor.dataset.packEditor = "";
+      const input = document.createElement(field);
+      editor.append(input);
+      container.append(editor);
+      input.focus();
+      for (const name of ["Remote", "Latest"]) {
+        const raw = serializePackLibrary([{ ...original, name }]);
+        window.localStorage.setItem(CUSTOM_PACKS_STORAGE_KEY, raw);
+        act(() => {
+          window.dispatchEvent(
+            new StorageEvent("storage", {
+              key: CUSTOM_PACKS_STORAGE_KEY,
+              newValue: raw,
+            }),
+          );
+        });
+        expect(library.packs[0].name).toBe("Original");
+      }
+      const unload = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(unload);
+      expect(unload.defaultPrevented).toBe(false);
+      act(() => input.blur());
+      expect(library.packs[0].name).toBe("Latest");
+      expect(library.saveState).toBe("saved");
+    },
+  );
+
+  it("retains selected text on a stale storage event and never writes over the peer", () => {
+    const original = { ...createEmptyPack(), name: "Sky watch" };
+    window.localStorage.setItem(
+      CUSTOM_PACKS_STORAGE_KEY,
+      serializePackLibrary([original]),
+    );
+    mount();
+    const editor = document.createElement("div");
+    editor.dataset.packEditor = "";
+    const input = document.createElement("input");
+    editor.append(input);
+    container.append(editor);
+    input.focus();
+    const write = vi.spyOn(Storage.prototype, "setItem");
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: CUSTOM_PACKS_STORAGE_KEY,
+          newValue: serializePackLibrary([{ ...original, name: "Orion" }]),
+        }),
+      );
+    });
+    act(() => library.updatePack({ ...library.packs[0], name: "Vega" }));
+    act(() => input.blur());
+    expect(library.packs[0].name).toBe("Vega");
+    expect(library.saveState).toBe("conflict");
+    expect(write).not.toHaveBeenCalled();
+  });
+
   it("refreshes clean tabs from storage events and keeps unsaved tabs intact", () => {
     mount();
     const remote = serializePackLibrary([

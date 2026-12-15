@@ -60,6 +60,7 @@ export function useCustomPacks() {
   const blocked = useRef(false);
   const [writer] = useState(createLibraryWriter);
   const authored = useRef(false);
+  const refreshOnBlur = useRef(false);
 
   const publish = useCallback((next: LibraryState) => {
     current.current = next;
@@ -76,6 +77,7 @@ export function useCustomPacks() {
   }, []);
 
   const reload = useCallback(() => {
+    refreshOnBlur.current = false;
     writer.cancel();
     try {
       const raw = window.localStorage.getItem(CUSTOM_PACKS_STORAGE_KEY);
@@ -97,6 +99,7 @@ export function useCustomPacks() {
   }, [publish, writer]);
 
   const conflict = useCallback(() => {
+    refreshOnBlur.current = false;
     writer.cancel();
     dirty.current = true;
     publish({
@@ -169,10 +172,11 @@ export function useCustomPacks() {
       const prepared = preparePackLibrary(packs);
       dirty.current = true;
       publish({ ...current.current, packs: prepared.packs });
-      if (current.current.saveState !== "busy")
+      if (refreshOnBlur.current) conflict();
+      else if (current.current.saveState !== "busy")
         persist(prepared.packs, prepared.serialized);
     },
-    [persist, publish],
+    [conflict, persist, publish],
   );
 
   useEffect(() => {
@@ -198,8 +202,20 @@ export function useCustomPacks() {
       if (event.storageArea && event.storageArea !== window.localStorage)
         return;
       if (event.key !== null && event.newValue === expectedRaw.current) return;
-      if (dirty.current || authored.current) conflict();
-      else reload();
+      if (dirty.current || authored.current) return conflict();
+      // A peer save can land between selecting a value and typing its replacement.
+      if (
+        document.activeElement?.matches(
+          "[data-pack-editor] :is(input:not([type=search]),textarea,select)",
+        )
+      ) {
+        refreshOnBlur.current = true;
+        return;
+      }
+      reload();
+    };
+    const onFocusOut = () => {
+      if (refreshOnBlur.current) reload();
     };
     const onPageShow = (event: PageTransitionEvent) => {
       if (!event.persisted) return;
@@ -209,12 +225,14 @@ export function useCustomPacks() {
         persist(prepared.packs, prepared.serialized);
       }
     };
+    document.addEventListener("focusout", onFocusOut);
     window.addEventListener("storage", onStorage);
     window.addEventListener("pagehide", writer.cancel);
     window.addEventListener("pageshow", onPageShow);
     return () => {
       writer.cancel();
       window.clearTimeout(timer);
+      document.removeEventListener("focusout", onFocusOut);
       window.removeEventListener("storage", onStorage);
       window.removeEventListener("pagehide", writer.cancel);
       window.removeEventListener("pageshow", onPageShow);
