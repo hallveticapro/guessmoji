@@ -128,6 +128,11 @@ html { font-synthesis: none; }
 .clue-symbols { display:inline-flex; justify-content:center; gap:.14em; max-width:100%; vertical-align:middle; font-size:min(var(--clue-width),var(--clue-max,96px)); }
 .clue-symbols > span { max-width:100%; min-width:0; }
 .clue-symbols img { display:block; object-fit:contain; }
+.emoji-placeholder {
+  display: grid; width: 100%; height: 100%; place-items: center;
+  font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+  font-size: .85em;
+}
 
 .app-shell:has([data-game]) .site-header { display: none; }
 

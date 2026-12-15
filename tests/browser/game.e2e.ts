@@ -342,3 +342,41 @@ test("letter commands can be disabled without losing buttons, Space or arrows", 
   await page.keyboard.press("h");
   await expect(play).toHaveAttribute("data-face", "clue");
 });
+
+test("a slow emoji response leaves a readable clue without disclosing the answer", async ({
+  page,
+}) => {
+  let release!: () => void;
+  const waiting = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/emoji/*.svg", async (route) => {
+    await waiting;
+    await route.continue();
+  });
+  try {
+    await page.goto("/play/animals", { waitUntil: "domcontentloaded" });
+    const clue = page.locator(".emoji-clue");
+    const image = clue.locator("img").first();
+    await expect(button(page, "Reveal")).toBeVisible();
+    const symbols = await clue.textContent();
+    expect(symbols).toBeTruthy();
+    await expect(page.getByRole("heading", { level: 2 })).toHaveCount(0);
+    const placeholders = clue.locator(".emoji-placeholder");
+    const count = await clue.locator("img").count();
+    expect(count).toBeGreaterThan(0);
+    await expect(placeholders).toHaveCount(count);
+    for (const symbol of await placeholders.all()) {
+      await expect(symbol).toBeVisible();
+      expect((await symbol.boundingBox())?.width).toBeGreaterThan(20);
+    }
+    release();
+    await expect(image).toBeVisible();
+    await expect(placeholders).toHaveCount(0);
+    await expect(clue).toHaveText(symbols!);
+    await button(page, "Reveal").click();
+    await expect(page.getByRole("heading", { level: 2 })).toBeVisible();
+  } finally {
+    release();
+  }
+});

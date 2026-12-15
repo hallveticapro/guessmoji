@@ -15,6 +15,8 @@ import {
   useRef,
   useState,
 } from "react";
+import { clueGlyphs } from "@/lib/emoji";
+import { emojiFile } from "@/components/ui/emoji-file";
 import { EmojiText } from "@/components/ui/Emoji";
 import { Icon } from "@/components/ui/Icon";
 import { getRandomizedPuzzles, samplePuzzles } from "@/lib/shuffle";
@@ -114,6 +116,7 @@ export function GameBoard({
   const { play } = audio;
   const screen = useFullscreenMode();
   const currentPuzzle = puzzles[currentIndex];
+  const nextClue = puzzles[currentIndex + 1]?.emojis;
   const isLast = currentIndex === puzzles.length - 1;
   const revealed = face === "answer";
   const hint = face === "hint";
@@ -126,6 +129,22 @@ export function GameBoard({
     returnHref === "/categories" ? "Back to Categories" : returnLabel;
 
   useLastCategoryPersistence(category, rememberCategory);
+
+  useEffect(() => {
+    if (
+      !nextClue ||
+      (navigator as Navigator & { connection?: { saveData?: boolean } })
+        .connection?.saveData
+    )
+      return;
+    for (const glyph of new Set(clueGlyphs(nextClue))) {
+      const file = emojiFile(glyph);
+      if (!file) continue;
+      const img = new window.Image();
+      img.fetchPriority = "low";
+      img.src = file;
+    }
+  }, [nextClue]);
 
   useLayoutEffect(() => {
     if (card.current) card.current.scrollTop = 0;

@@ -704,6 +704,55 @@ describe("GameBoard", () => {
     }
   });
 
+  it.each([true, false])(
+    "only prepares distinct symbols one clue ahead with data saver %s",
+    async (saveData) => {
+      const requested: string[] = [];
+      vi.stubGlobal(
+        "Image",
+        class {
+          set src(file: string) {
+            requested.push(file);
+          }
+        },
+      );
+      const original = Object.getOwnPropertyDescriptor(navigator, "connection");
+      Object.defineProperty(navigator, "connection", {
+        configurable: true,
+        value: { saveData },
+      });
+      const { container, root } = renderGameBoard(categories[0], [
+        { ...sourcePuzzles[0], emojis: "🌱" },
+        { ...sourcePuzzles[1], emojis: "🌞🌞☀️" },
+        { ...sourcePuzzles[2], emojis: "⭐" },
+      ]);
+      try {
+        await flushEffects();
+        expect(requested).toEqual(
+          saveData ? [] : ["/emoji/1f31e.svg", "/emoji/2600.svg"],
+        );
+        expect(container.textContent).not.toContain("🌞");
+        expect(container.textContent).not.toContain("⭐");
+        await act(async () => {
+          window.dispatchEvent(
+            new KeyboardEvent("keydown", { key: "ArrowRight" }),
+          );
+        });
+        expect(requested).toEqual(
+          saveData
+            ? []
+            : ["/emoji/1f31e.svg", "/emoji/2600.svg", "/emoji/2b50.svg"],
+        );
+        expect(container.textContent).not.toContain("⭐");
+      } finally {
+        await unmountGameBoard(root, container);
+        vi.unstubAllGlobals();
+        if (original) Object.defineProperty(navigator, "connection", original);
+        else Reflect.deleteProperty(navigator, "connection");
+      }
+    },
+  );
+
   it("syncs browser fullscreen state and reports denied requests without losing the round", async () => {
     const request = vi.fn().mockRejectedValue(new Error("Denied"));
     Object.defineProperty(document, "fullscreenEnabled", {

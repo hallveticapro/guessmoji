@@ -8,13 +8,16 @@ import { emojiFile, hasEmoji } from "./emoji-file";
 export function Emoji({
   value,
   className,
+  clue = false,
 }: {
   value: string;
   className?: string;
+  clue?: boolean;
 }) {
-  const [missing, setMissing] = useState("");
+  const [image, setImage] = useState<{ value: string; loaded: boolean }>();
   const file = emojiFile(value);
-  if (!file || missing === value)
+  const pending = clue && image?.value !== value;
+  if (!file || (image?.value === value && !image.loaded))
     return (
       <span className={className} data-emoji-fallback="">
         {value}
@@ -26,13 +29,14 @@ export function Emoji({
       className={className}
       style={{
         display: "inline-flex",
+        position: clue ? "relative" : undefined,
         width: "1em",
         height: "1em",
         verticalAlign: "-0.14em",
         flexShrink: 0,
       }}
     >
-      <span className="sr-only">{value}</span>
+      <span className={pending ? "emoji-placeholder" : "sr-only"}>{value}</span>
       <Image
         src={file}
         alt=""
@@ -41,7 +45,12 @@ export function Emoji({
         unoptimized
         draggable={false}
         className="size-full"
-        onError={() => setMissing(value)}
+        loading={clue ? "eager" : "lazy"}
+        style={
+          pending ? { position: "absolute", visibility: "hidden" } : undefined
+        }
+        onLoad={clue ? () => setImage({ value, loaded: true }) : undefined}
+        onError={() => setImage({ value, loaded: false })}
       />
     </span>
   );

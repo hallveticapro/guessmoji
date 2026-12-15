@@ -25,7 +25,7 @@ export const EmojiClue = memo(function EmojiClue({
     >
       <span className="clue-symbols">
         {glyphs.map((glyph, index) => (
-          <Emoji key={index} value={glyph} />
+          <Emoji key={`${index}-${glyph}`} value={glyph} clue />
         ))}
       </span>
     </p>
