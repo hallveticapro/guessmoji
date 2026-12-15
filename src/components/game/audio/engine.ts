@@ -10,6 +10,7 @@ export type AudioSettings = {
   effects: boolean;
   music: boolean;
   volume: number;
+  restoreVolume?: number;
 };
 export const AUDIO_SETTINGS_KEY = "guessmoji:audio:v1";
 export const DEFAULT_AUDIO_SETTINGS: AudioSettings = {
@@ -22,15 +23,25 @@ export function normalizeAudioSettings(
   value: Partial<AudioSettings> | Record<string, unknown>,
   fallback = DEFAULT_AUDIO_SETTINGS,
 ): AudioSettings {
-  return {
+  const volume =
+    typeof value.volume === "number" && Number.isFinite(value.volume)
+      ? Math.max(0, Math.min(1, value.volume))
+      : fallback.volume;
+  const settings: AudioSettings = {
     effects:
       typeof value.effects === "boolean" ? value.effects : fallback.effects,
     music: typeof value.music === "boolean" ? value.music : fallback.music,
-    volume:
-      typeof value.volume === "number" && Number.isFinite(value.volume)
-        ? Math.max(0, Math.min(1, value.volume))
-        : fallback.volume,
+    volume,
   };
+  const restore = value.restoreVolume ?? fallback.restoreVolume;
+  if (
+    volume === 0 &&
+    typeof restore === "number" &&
+    restore > 0 &&
+    restore <= 1
+  )
+    settings.restoreVolume = restore;
+  return settings;
 }
 
 export function readAudioSettings(
@@ -81,10 +92,9 @@ export class GameAudio {
   private effects: GainNode | null = null;
   private music: GainNode | null = null;
   private settings = { ...DEFAULT_AUDIO_SETTINGS };
-  private tracks = new Set<ScheduledAudio>();
+  private effectTrack: ScheduledAudio | null = null;
   private musicTrack: ScheduledAudio | null = null;
   private musicTimer: ReturnType<typeof setTimeout> | null = null;
-  private cleanupTimers = new Set<ReturnType<typeof setTimeout>>();
   private paused = false;
   private hidden = false;
   private disposed = false;
@@ -110,7 +120,8 @@ export class GameAudio {
         : 0,
       now,
     );
-    if (!this.settings.effects) this.stopEffects();
+    if (!this.settings.effects || this.settings.volume === 0)
+      this.stopEffects();
     if (!this.settings.music || this.settings.volume === 0) this.stopMusic();
     else this.startMusic();
   }
@@ -177,13 +188,7 @@ export class GameAudio {
       return;
     }
     this.stopEffects();
-    const track = scheduleCue(this.context, this.effects, cue);
-    this.tracks.add(track);
-    const timer = setTimeout(() => {
-      this.tracks.delete(track);
-      this.cleanupTimers.delete(timer);
-    }, 2200);
-    this.cleanupTimers.add(timer);
+    this.effectTrack = scheduleCue(this.context, this.effects, cue);
   }
 
   setPaused(paused: boolean) {
@@ -220,10 +225,8 @@ export class GameAudio {
 
   private stopEffects() {
     this.pendingCue = null;
-    for (const track of this.tracks) track.stop();
-    this.tracks.clear();
-    for (const timer of this.cleanupTimers) clearTimeout(timer);
-    this.cleanupTimers.clear();
+    this.effectTrack?.stop();
+    this.effectTrack = null;
   }
 
   private stopMusic() {

@@ -28,6 +28,7 @@ type SettingsProps = {
 function AudioControls({ audio }: Pick<SettingsProps, "audio">) {
   const { settings, updateSettings, available, play } = audio;
   const volume = Math.round(settings.volume * 100);
+  const dragStart = useRef<number | undefined>(undefined);
   if (!available) return <p>Sound isn’t available on this browser.</p>;
   return (
     <div className={styles.sound}>
@@ -57,10 +58,25 @@ function AudioControls({ audio }: Pick<SettingsProps, "audio">) {
           value={volume}
           aria-label="Volume"
           aria-valuetext={volume + "%"}
+          onPointerDown={() => {
+            dragStart.current = settings.volume || settings.restoreVolume;
+          }}
           onChange={(event) =>
-            updateSettings({ volume: Number(event.target.value) / 100 })
+            updateSettings({
+              volume: Number(event.target.value) / 100,
+              restoreVolume: dragStart.current,
+            })
           }
-          onPointerUp={() => play("tap")}
+          onPointerUp={() => {
+            dragStart.current = undefined;
+            play("tap");
+          }}
+          onLostPointerCapture={() => {
+            dragStart.current = undefined;
+          }}
+          onBlur={() => {
+            dragStart.current = undefined;
+          }}
         />
         <span>{volume}%</span>
       </label>

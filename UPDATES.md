@@ -101,3 +101,4 @@
 2026-12-14 18:58: Add three-engine regression coverage for hosting, keyboard navigation, local authoring, multi-tab saves and accessible dialogs.
 2026-12-14 19:01: Fit eight emoji in the focused clue field as well as its preview on a 320 px screen.
 2026-12-14 19:02: Deal only the needed portion of each shuffle and verify exact distribution and compatibility with full shuffles.
+2026-12-14 19:11: Refine the score, balance the countdown and celebration, eliminate audio pops and retain volume when muted.

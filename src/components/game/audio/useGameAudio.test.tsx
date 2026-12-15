@@ -83,10 +83,37 @@ describe("game audio hook", () => {
       JSON.parse(window.localStorage.getItem(AUDIO_SETTINGS_KEY) ?? "null"),
     ).toEqual({ version: 1, effects: true, music: false, volume: 1 });
     act(() => current.updateSettings({ music: true, volume: 0 }));
-    expect(current.settings).toEqual({ effects: true, music: true, volume: 0 });
+    expect(current.settings).toEqual({
+      effects: true,
+      music: true,
+      volume: 0,
+      restoreVolume: 1,
+    });
     act(() => {
       current.setPaused(true);
       current.play("complete");
+    });
+  });
+
+  it("persists the previous level when muted and keeps it through unrelated changes", () => {
+    render();
+    act(() => current.updateSettings({ effects: true, volume: 0.32 }));
+    act(() => current.updateSettings({ volume: 0 }));
+    act(() => current.updateSettings({ music: true }));
+    expect(
+      JSON.parse(window.localStorage.getItem(AUDIO_SETTINGS_KEY)!),
+    ).toEqual({
+      version: 1,
+      effects: true,
+      music: true,
+      volume: 0,
+      restoreVolume: 0.32,
+    });
+    act(() => current.updateSettings({ volume: 0.64 }));
+    expect(current.settings).toEqual({
+      effects: true,
+      music: true,
+      volume: 0.64,
     });
   });
 

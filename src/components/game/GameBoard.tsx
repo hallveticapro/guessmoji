@@ -59,9 +59,8 @@ function focusOnCompletion(heading: HTMLHeadingElement | null) {
 }
 
 function SoundButton({ audio }: { audio: ReturnType<typeof useGameAudio> }) {
-  const { effects, music, volume } = audio.settings;
+  const { effects, music, volume, restoreVolume } = audio.settings;
   const muted = volume === 0 || (!effects && !music);
-  const lastVolume = useRef(DEFAULT_AUDIO_SETTINGS.volume);
   if (!audio.available) return null;
   const label = muted ? "Turn sound on" : "Mute sound";
   return (
@@ -74,11 +73,10 @@ function SoundButton({ audio }: { audio: ReturnType<typeof useGameAudio> }) {
         if (muted) {
           audio.updateSettings({
             effects: effects || !music,
-            volume: volume || lastVolume.current,
+            volume: volume || restoreVolume || DEFAULT_AUDIO_SETTINGS.volume,
           });
           audio.play("tap");
         } else {
-          lastVolume.current = volume;
           audio.updateSettings({ volume: 0 });
         }
       }}

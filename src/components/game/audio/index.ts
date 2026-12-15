@@ -106,7 +106,10 @@ export function useGameAudio() {
 
   const updateSettings = useCallback((partial: Partial<AudioSettings>) => {
     edited.current = true;
-    current.current = normalizeAudioSettings(partial, current.current);
+    const next = normalizeAudioSettings(partial, current.current);
+    if (next.volume === 0 && !next.restoreVolume && current.current.volume > 0)
+      next.restoreVolume = current.current.volume;
+    current.current = next;
     setSettings(current.current);
     saveAudioSettings(current.current, browserStorage());
     engine.current?.configure(current.current);

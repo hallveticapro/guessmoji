@@ -132,3 +132,37 @@ test("countdown pauses, stops on reveal and resets on the next clue", async ({
   await button(page, "Off").click();
   await expect(page.getByRole("timer")).toHaveCount(0);
 });
+
+test("mute remembers the chosen level and channels through a reload", async ({
+  page,
+}) => {
+  await page.goto("/play/animals");
+  await button(page, "Turn sound on").click();
+  const settings = button(page, "Open game settings");
+  const music = page.getByRole("switch", { name: "Background music" });
+  const effects = page.getByRole("switch", { name: "Sound effects" });
+  const volume = page.getByRole("slider", { name: "Volume" });
+  await settings.click();
+  await expect(effects).toHaveAttribute("aria-checked", "true");
+  await expect(music).toHaveAttribute("aria-checked", "false");
+  await music.click();
+  await effects.click();
+  await volume.fill("32");
+  await expect(volume).toHaveAttribute("aria-valuetext", "32%");
+  await volume.press("Home");
+  await expect(volume).toHaveValue("0");
+  await button(page, "Close settings").click();
+  await button(page, "Turn sound on").click();
+  await settings.click();
+  await expect(volume).toHaveValue("32");
+  await expect(effects).toHaveAttribute("aria-checked", "false");
+  await expect(music).toHaveAttribute("aria-checked", "true");
+  await button(page, "Close settings").click();
+  await button(page, "Mute sound").click();
+  await page.reload();
+  await button(page, "Turn sound on").click();
+  await settings.click();
+  await expect(volume).toHaveValue("32");
+  await expect(music).toHaveAttribute("aria-checked", "true");
+  await expect(effects).toHaveAttribute("aria-checked", "false");
+});

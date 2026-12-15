@@ -129,6 +129,23 @@ describe("audio preferences", () => {
     );
   });
 
+  it("retains a valid pre-mute volume only while muted", () => {
+    const storage = memoryStorage();
+    const muted = { ...enabled, volume: 0, restoreVolume: 0.32 };
+    saveAudioSettings(muted, storage);
+    expect(readAudioSettings(storage)).toEqual(muted);
+    expect(normalizeAudioSettings({ ...muted, volume: 0.62 })).toEqual({
+      ...enabled,
+      volume: 0.62,
+    });
+    for (const restoreVolume of [0, -1, 2, NaN, Infinity, "0.1", null]) {
+      expect(normalizeAudioSettings({ ...muted, restoreVolume })).toEqual({
+        ...enabled,
+        volume: 0,
+      });
+    }
+  });
+
   it.each([
     "broken",
     "null",
@@ -212,6 +229,36 @@ describe("game audio lifecycle", () => {
     game.configure({ ...enabled, effects: false });
     await Promise.resolve();
     expect(fake.oscillators).toHaveLength(0);
+    game.dispose();
+  });
+
+  it("does not play a stale cue after muting and unmuting during a browser resume", async () => {
+    const fake = fakeAudio("suspended");
+    const game = new GameAudio(() => fake.context);
+    game.configure(enabled);
+    game.activate();
+    game.play("complete");
+    game.configure({ ...enabled, volume: 0 });
+    game.configure(enabled);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(fake.oscillators).toHaveLength(0);
+    game.play("tap");
+    expect(fake.oscillators.length).toBeGreaterThan(0);
+    game.dispose();
+  });
+
+  it("releases all effect voices on mute, without a cleanup timer", () => {
+    const fake = fakeAudio();
+    const game = new GameAudio(() => fake.context);
+    game.configure(enabled);
+    game.activate();
+    game.play("complete");
+    expect(vi.getTimerCount()).toBe(0);
+    game.configure({ ...enabled, volume: 0 });
+    expect(fake.oscillators.every((o) => o.stop.mock.calls.length === 2)).toBe(
+      true,
+    );
     game.dispose();
   });
 
@@ -377,7 +424,7 @@ describe("offline score scheduling", () => {
       Math.max(...gain.events.map(({ value }) => value)),
     );
     expect(peaks.reduce((sum, value) => sum + value, 0)).toBeLessThan(0.8);
-    for (const { gain } of fake.gains) {
+    for (const { gain } of fake.gains.slice(1)) {
       expect(gain.events[0].value).toBe(0);
       expect(gain.events.at(-1)?.value).toBe(0);
     }
@@ -395,7 +442,9 @@ describe("offline score scheduling", () => {
     scheduleMusicPhrase(first.context, first.context.destination, 0, 0);
     scheduleMusicPhrase(second.context, second.context.destination, 0, 1);
     const pitches = (fake: ReturnType<typeof fakeAudio>) =>
-      fake.oscillators.map((_voice, index) => fake.params[index * 2]?.events);
+      fake.oscillators.map(
+        (_voice, index) => fake.params[1 + index * 2]?.events,
+      );
     expect(pitches(first)).not.toEqual(pitches(second));
     const peakAt = (time: number) =>
       first.gains.reduce((sum, { gain }) => {
