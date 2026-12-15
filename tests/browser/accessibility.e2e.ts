@@ -108,3 +108,44 @@ test("a phone host can build a pack and recover from bad data accessibly", async
   await choose.click();
   await expect(page.getByRole("searchbox")).toBeVisible();
 });
+
+test("switches keep a visible thumb in both positions, including forced colors", async ({
+  page,
+  browserName,
+}) => {
+  if (browserName === "chromium") {
+    await page.emulateMedia({ forcedColors: "active" });
+    expect(
+      await page.evaluate(() => matchMedia("(forced-colors: active)").matches),
+    ).toBe(true);
+  }
+  await page.goto("/play/animals");
+  await page.getByRole("button", { name: "Open game settings" }).click();
+  await page.getByText("Keyboard shortcuts", { exact: true }).click();
+
+  for (const name of [
+    "Sound effects",
+    "Background music",
+    "Letter shortcuts",
+  ]) {
+    const toggle = page.getByRole("switch", { name });
+    const indicator = toggle.locator("span[aria-hidden]");
+    const thumb = async () => {
+      await expect(indicator).toBeVisible();
+      return indicator.evaluate((track) => {
+        const knob = getComputedStyle(track, "::before");
+        return {
+          track: getComputedStyle(track).backgroundColor,
+          thumb: knob.backgroundColor,
+          position: knob.transform,
+        };
+      });
+    };
+    const before = await thumb();
+    expect(before.thumb).not.toBe(before.track);
+    await toggle.click();
+    const after = await thumb();
+    expect(after.thumb).not.toBe(after.track);
+    expect(after.position).not.toBe(before.position);
+  }
+});

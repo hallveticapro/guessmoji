@@ -19,7 +19,15 @@ The December 2026 pass keeps the 60 audited source decks, ten-card rounds, versi
 - [x] Check keyboard, timer, audio, focus, reveal and replay behavior on wide and narrow screens.
 - [x] Improve editing, backup and recovery workflows without changing the saved format.
 - [x] Repeat production playtests, compare captures and record final evidence.
-- [ ] Review, merge and deploy the verified image with the previous digest recorded for rollback.
+- [x] Review, merge and deploy the verified image with the previous digest recorded for rollback.
+- [x] Check forced colors with a keyboard and keep switch positions, progress and selections visible.
+
+[PR #7](https://github.com/hallveticapro/guessmoji/pull/7) shipped as
+`27b9b4f20e89ccb952798f9ce02fb7cf511bc5d1` on December 15, 2026 UTC.
+The [published image](https://github.com/hallveticapro/guessmoji/actions/runs/49444387821)
+used digest `sha256:1393f4c4bbefef7db4bce9350eb6660649b887778854dc03c63f62795e7f78e0`.
+The prior image was `sha256:9dd06f00efb893fb73355df8091f4a490ed336c1a2bfae9da4fcc686d7025c4c`.
+Public play, pack recovery and the running revision were verified after the switch.
 
 The decision log is in [docs/improvements.tsv](docs/improvements.tsv).
 The standalone release candidate passed 427 unit and integration tests. The

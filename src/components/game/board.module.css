@@ -256,6 +256,17 @@
   .actions > button { min-height: 42px; font-size: 1.05rem; padding-block: 6px; }
   .kicker { font-size: .88rem; }
 }
+@media (forced-colors: active) {
+  .switch, .progress > div {
+    forced-color-adjust: none;
+    background: Canvas;
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+  .switch:before, .progress > div > div { background: CanvasText; }
+  .options button[aria-checked="true"] .switch { background: Highlight; }
+  .options button[aria-checked="true"] .switch:before { background: HighlightText; }
+}
 @media print {
   .board, .card { display: block; background: white; box-shadow: none; border: 0; height: auto; overflow: visible; }
   .tool, .host { display: none; }
