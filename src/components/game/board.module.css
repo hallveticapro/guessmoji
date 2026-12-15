@@ -56,7 +56,7 @@
   background: #fff;
   box-shadow: 0 clamp(5px, .85dvh, 10px) 0 #a3dacc, 0 16px 34px #45765b0b;
   display: flex; flex-direction: column;
-  overflow: auto; overscroll-behavior: contain; scrollbar-color: #89c7bc transparent;
+  overflow: auto; overflow-anchor: none; overscroll-behavior: contain; scrollbar-color: #89c7bc transparent;
   animation: deal .22s ease-out;
 }
 @keyframes deal { from { transform: translateY(9px) scale(.98); } }

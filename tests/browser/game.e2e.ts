@@ -193,3 +193,68 @@ test("reduced motion reveals the answer at its final size on the first frame", a
   );
   expect(result).toEqual({ face: "answer", animations: 0, overflow: 0 });
 });
+
+test("a scrolled custom hint reveals the start of the answer and supports the keyboard", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await page.evaluate(() => {
+    const card = {
+      answer: "W".repeat(120),
+      emojis: "👨🏽‍🚀🪐💫🚀",
+      hint: "W".repeat(300),
+      explanation: "W".repeat(1000),
+      difficulty: "medium",
+      id: "clue",
+    };
+    const pack = {
+      id: "long",
+      name: "A very long answer",
+      icon: "🚀",
+      description: "",
+      createdAt: 1,
+      updatedAt: 1,
+      cards: [card],
+    };
+    localStorage.setItem(
+      "guessmoji:customPacks",
+      JSON.stringify({ version: 1, packs: [pack] }),
+    );
+  });
+  await page.goto("/studio/play?id=long");
+  await button(page, "Hint").click();
+  const scrollable = page.locator("[data-face]");
+  await scrollable.evaluate((el) => {
+    el.scrollTop = el.scrollHeight;
+  });
+  expect(await scrollable.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await button(page, "Reveal").click();
+  await expect(scrollable).toHaveAttribute("data-face", "answer");
+  const info = await scrollable.evaluate((el) => {
+    const heading = el.querySelector("h2")!;
+    const r = heading.getBoundingClientRect();
+    const card = el.getBoundingClientRect();
+    return {
+      scrollTop: el.scrollTop,
+      answerStartsInside: r.top >= card.top && r.top < card.bottom,
+      horizontal: el.scrollWidth - el.clientWidth,
+    };
+  });
+  expect(info).toEqual({
+    scrollTop: 0,
+    answerStartsInside: true,
+    horizontal: 0,
+  });
+  const region = page.getByRole("region", { name: "Card answer" });
+  await region.focus();
+  await expect(region).toBeFocused();
+  await page.keyboard.press("PageDown");
+  await expect
+    .poll(() => region.evaluate((el) => el.scrollTop))
+    .toBeGreaterThan(0);
+  await page.keyboard.press("Escape");
+  await expect(scrollable).toHaveAttribute("data-face", "clue");
+  await expect(button(page, "Reveal")).toBeVisible();
+});

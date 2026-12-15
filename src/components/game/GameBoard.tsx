@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useEffectEvent,
+  useLayoutEffect,
   useRef,
   useState,
 } from "react";
@@ -118,10 +119,15 @@ export function GameBoard({
   const timer = useGameTimer(settingsOpen || !currentPuzzle);
   const { timerDuration, timeRemaining, paused } = timer;
   const previousSeconds = useRef(0);
+  const card = useRef<HTMLDivElement>(null);
   const exitLabel =
     returnHref === "/categories" ? "Back to Categories" : returnLabel;
 
   useLastCategoryPersistence(category, rememberCategory);
+
+  useLayoutEffect(() => {
+    if (card.current) card.current.scrollTop = 0;
+  }, [face]);
 
   const deal = useCallback(
     (unsavedHistory?: string[]): Round => {
@@ -413,7 +419,15 @@ export function GameBoard({
           </div>
         </div>
 
-        <div className={styles.card} data-face={face} key={currentPuzzle.id}>
+        <div
+          ref={card}
+          className={styles.card}
+          data-face={face}
+          key={currentPuzzle.id}
+          role="region"
+          aria-label={revealed ? "Card answer" : hint ? "Card hint" : "Emoji clue"}
+          tabIndex={hint || revealed ? 0 : undefined}
+        >
           <div className={styles.cardBody}>
             <div className={styles.clue}>
               {!revealed && <p className={styles.kicker}>Guess the answer</p>}
