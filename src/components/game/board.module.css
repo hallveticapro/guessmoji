@@ -149,7 +149,10 @@
 .exit:hover { background: #c2ebdf; }
 .end, .loading { display: grid; flex: 1; place-items: center; padding: 24px; text-align: center; font-weight: 800; }
 .end { position: relative; }
-.endSound { position: absolute; top: 16px; right: 16px; }
+.endSound, .endFullscreen { position: absolute; top: max(16px, env(safe-area-inset-top)); }
+.endSound { right: max(16px, env(safe-area-inset-right)); }
+.endFullscreen { left: max(16px, env(safe-area-inset-left)); }
+.end:fullscreen { overflow: auto; }
 .celebration { width: min(760px, 100%); overflow-wrap: anywhere; font-size: 1.23rem; }
 .celebration h1 { margin: 12px auto; font-size: clamp(2.4rem, 5.3vw, 4rem); text-wrap: balance; }
 .celebration h1:focus { outline: none !important; }

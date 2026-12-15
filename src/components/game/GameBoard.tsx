@@ -114,7 +114,8 @@ export function GameBoard({
   );
   const audio = useGameAudio();
   const { play } = audio;
-  const screen = useFullscreenMode();
+  const board = useRef<HTMLElement>(null);
+  const screen = useFullscreenMode(board);
   const currentPuzzle = puzzles[currentIndex];
   const nextClue = puzzles[currentIndex + 1]?.emojis;
   const isLast = currentIndex === puzzles.length - 1;
@@ -244,7 +245,7 @@ export function GameBoard({
       isComplete: complete,
       isSettingsOpen: settingsOpen,
     });
-    if (!action || complete) return;
+    if (!action) return;
     event.preventDefault();
     switch (action) {
       case "close-settings":
@@ -291,6 +292,26 @@ export function GameBoard({
     );
   }
 
+  const fullscreenAction = screen.isFullscreen
+    ? "Exit Fullscreen"
+    : "Fullscreen";
+  const fullscreenButton = screen.available && (
+    <button
+      type="button"
+      className={
+        styles.tool +
+        " " +
+        (complete ? styles.endFullscreen : styles.fullscreen)
+      }
+      aria-label={fullscreenAction}
+      aria-keyshortcuts={letterShortcuts ? "F" : undefined}
+      title={letterShortcuts ? fullscreenAction + " (F)" : fullscreenAction}
+      onClick={screen.toggleFullscreenMode}
+    >
+      <Icon name={screen.isFullscreen ? "collapse" : "expand"} size={21} />
+    </button>
+  );
+
   if (complete) {
     const hasMore = remaining !== undefined && remaining > 0;
     const total = initialPuzzles.length;
@@ -305,7 +326,7 @@ export function GameBoard({
         ? "Category complete"
         : "Round complete";
     return (
-      <section data-game="" className={styles.end}>
+      <section ref={board} data-game="" className={styles.end}>
         <div className={styles.celebration}>
           <picture className={styles.trophy}>
             <source
@@ -334,6 +355,9 @@ export function GameBoard({
                 ? `All ${total} clues drawn. Play again for a fresh shuffle.`
                 : `${count} Guessmoji ${count === 1 ? "card" : "cards"} played.`}
           </p>
+          {screen.denied && (
+            <p role="status">Your browser couldn’t switch fullscreen mode.</p>
+          )}
           <div className={styles.endButtons}>
             <button
               type="button"
@@ -355,6 +379,7 @@ export function GameBoard({
             </Link>
           </div>
         </div>
+        {screen.isFullscreen && fullscreenButton}
         <div className={styles.endSound}>
           <SoundButton audio={audio} />
         </div>
@@ -373,11 +398,8 @@ export function GameBoard({
       : paused
         ? "Resume timer"
         : "Pause timer";
-  const fullscreenAction = screen.isFullscreen
-    ? "Exit Fullscreen"
-    : "Fullscreen";
   return (
-    <section data-game="" className={styles.board}>
+    <section ref={board} data-game="" className={styles.board}>
       <div className={styles.round}>
         <div className={styles.bar}>
           <Link
@@ -420,23 +442,7 @@ export function GameBoard({
               </button>
             )}
             <SoundButton audio={audio} />
-            {screen.available && (
-              <button
-                type="button"
-                className={styles.tool + " " + styles.fullscreen}
-                aria-label={fullscreenAction}
-                aria-keyshortcuts={letterShortcuts ? "F" : undefined}
-                title={
-                  letterShortcuts ? fullscreenAction + " (F)" : fullscreenAction
-                }
-                onClick={screen.toggleFullscreenMode}
-              >
-                <Icon
-                  name={screen.isFullscreen ? "collapse" : "expand"}
-                  size={21}
-                />
-              </button>
-            )}
+            {fullscreenButton}
             <button
               type="button"
               className={styles.tool}

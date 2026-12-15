@@ -181,7 +181,10 @@ export function GameControls({
             <button
               type="button"
               className="button"
-              onClick={screen.toggleFullscreenMode}
+              onClick={() => {
+                onClose();
+                void screen.toggleFullscreenMode();
+              }}
             >
               <Icon name={screen.isFullscreen ? "collapse" : "expand"} />
               {screen.isFullscreen ? "Exit Fullscreen" : "Fullscreen"}

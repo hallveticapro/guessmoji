@@ -759,13 +759,11 @@ describe("GameBoard", () => {
       configurable: true,
       value: true,
     });
-    Object.defineProperty(document.documentElement, "requestFullscreen", {
-      configurable: true,
-      value: request,
-    });
     const { container, root } = renderGameBoard(categories[0], sourcePuzzles);
     try {
       await flushEffects();
+      const board = container.querySelector("[data-game]")!;
+      Object.defineProperty(board, "requestFullscreen", { value: request });
       await act(async () => {
         clickButton(container, "Fullscreen");
       });
@@ -773,7 +771,7 @@ describe("GameBoard", () => {
       expect(container.textContent).toContain("couldn’t switch fullscreen");
       Object.defineProperty(document, "fullscreenElement", {
         configurable: true,
-        value: document.documentElement,
+        value: board,
       });
       await act(async () => {
         document.dispatchEvent(new Event("fullscreenchange"));
@@ -787,7 +785,6 @@ describe("GameBoard", () => {
       await unmountGameBoard(root, container);
       Reflect.deleteProperty(document, "fullscreenEnabled");
       Reflect.deleteProperty(document, "fullscreenElement");
-      Reflect.deleteProperty(document.documentElement, "requestFullscreen");
     }
   });
 

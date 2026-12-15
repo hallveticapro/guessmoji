@@ -427,3 +427,45 @@ test("both ways to start a game fit on a short landscape screen", async ({
   await page.getByRole("link", { name: "Random Mix", exact: true }).click();
   await expect(button(page, "Reveal")).toBeVisible();
 });
+
+test("presentation mode stays with the board and can be exited after the last clue", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/play/animals");
+  const fullscreen = () =>
+    page.evaluate(() => Boolean(document.fullscreenElement));
+  const enter = button(page, "Fullscreen");
+  const exit = button(page, "Exit Fullscreen");
+  await button(page, "Open game settings").click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Fullscreen", exact: true })
+    .click();
+  await expect.poll(fullscreen).toBe(true);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await button(page, "Open game settings").click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await button(page, "Close settings").click();
+  for (let i = 1; i <= 10; i++) {
+    await expect(page.getByText(i + " / 10", { exact: false })).toBeVisible();
+    await page.keyboard.press("ArrowRight");
+  }
+  await expect(button(page, "Play Again")).toBeVisible();
+  await expect.poll(fullscreen).toBe(true);
+  await expect(exit).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press("f");
+  await expect.poll(fullscreen).toBe(false);
+  await button(page, "Play Again").click();
+  await enter.click();
+  await expect.poll(fullscreen).toBe(true);
+  await page.getByRole("link", { name: "Back to Categories" }).click();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await expect.poll(fullscreen).toBe(false);
+  await page.locator('#category-results a[href="/play/animals"]').click();
+  await enter.click();
+  await expect.poll(fullscreen).toBe(true);
+  await page.goBack();
+  await expect(page.getByRole("searchbox")).toBeVisible();
+  await expect.poll(fullscreen).toBe(false);
+});

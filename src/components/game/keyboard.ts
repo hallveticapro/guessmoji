@@ -25,13 +25,11 @@ export function getGameKeyboardAction(
     letterShortcuts = true,
   }: GameKeyboardState,
 ): GameKeyboardAction | null {
-  if (key === "Escape") {
-    return isSettingsOpen ? "close-settings" : "hide-clues";
-  }
-
-  if (isComplete || isSettingsOpen) {
-    return null;
-  }
+  if (isSettingsOpen) return key === "Escape" ? "close-settings" : null;
+  const normalizedKey = key.toLowerCase();
+  if (letterShortcuts && normalizedKey === "f") return "fullscreen";
+  if (isComplete) return null;
+  if (key === "Escape") return "hide-clues";
 
   if (key === " ") {
     return "toggle-answer";
@@ -47,8 +45,6 @@ export function getGameKeyboardAction(
 
   if (!letterShortcuts) return null;
 
-  const normalizedKey = key.toLowerCase();
-
   if (normalizedKey === "h") {
     return isAnswerVisible ? null : "hint";
   }
@@ -59,10 +55,6 @@ export function getGameKeyboardAction(
 
   if (normalizedKey === "r") {
     return "restart";
-  }
-
-  if (normalizedKey === "f") {
-    return "fullscreen";
   }
 
   return null;

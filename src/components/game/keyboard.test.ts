@@ -78,6 +78,17 @@ describe("game keyboard shortcuts", () => {
     expect(getGameKeyboardAction("Escape", baseState)).toBe("hide-clues");
   });
 
+  it("retains fullscreen at the end of a round unless letter commands are off", () => {
+    const completed = { ...baseState, isComplete: true };
+    expect(getGameKeyboardAction("F", completed)).toBe("fullscreen");
+    expect(
+      getGameKeyboardAction("f", { ...completed, letterShortcuts: false }),
+    ).toBeNull();
+    expect(
+      getGameKeyboardAction("f", { ...completed, isSettingsOpen: true }),
+    ).toBeNull();
+  });
+
   it("ignores game-flow shortcuts when the category is complete", () => {
     expect(
       getGameKeyboardAction("ArrowRight", {
@@ -90,6 +101,6 @@ describe("game keyboard shortcuts", () => {
         ...baseState,
         isComplete: true,
       }),
-    ).toBe("hide-clues");
+    ).toBeNull();
   });
 });
