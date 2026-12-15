@@ -19,6 +19,5 @@ export function savePreference(key: string, value: string) {
   try {
     browserStorage()?.setItem(key, value);
   } catch {
-    // A blocked preference must not interrupt the current game.
   }
 }

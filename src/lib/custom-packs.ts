@@ -105,7 +105,6 @@ function parseCard(value: unknown, index: number): CustomCard {
   };
 }
 
-// Only snapshots we validated and froze can reuse their serialized cards.
 const encodedPacks = new WeakMap<object, string>();
 
 function isSnapshot(value: unknown): value is CustomPack {

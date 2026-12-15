@@ -14,7 +14,6 @@ import {
 } from "./category-browser";
 import styles from "./categories.module.css";
 
-// Keep a search in this tab only for the return trip from a game.
 let onReturn: { query: string; group: CategoryGroup } | undefined;
 
 export function CategoryBrowser({

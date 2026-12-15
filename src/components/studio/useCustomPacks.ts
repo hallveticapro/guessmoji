@@ -203,7 +203,6 @@ export function useCustomPacks() {
         return;
       if (event.key !== null && event.newValue === expectedRaw.current) return;
       if (dirty.current || authored.current) return conflict();
-      // A peer save can land between selecting a value and typing its replacement.
       if (
         document.activeElement?.matches(
           "[data-pack-editor] :is(input:not([type=search]),textarea,select)",

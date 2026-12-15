@@ -36,7 +36,6 @@ export function createLibraryWriter() {
           pending = null;
           if (!lock) return entry.save.busy();
           // WebKit can grant the next lock before its localStorage cache updates.
-          // Keep one writer until the editor leaves or explicitly reloads.
           const held = new Promise<void>((done) => {
             release = done;
           });
