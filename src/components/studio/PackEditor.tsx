@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   createEmptyCard,
   getCardProblems,
@@ -34,13 +34,19 @@ export function PackEditor({
   onChange: (pack: CustomPack) => void;
   onDelete: () => void;
 }) {
-  const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<{
+    id: string;
+    focusAnswer?: boolean;
+  }>();
   const [cardSearch, setCardSearch] = useState("");
   const [exportError, setExportError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const answerRef = useRef<HTMLInputElement>(null);
   const card =
-    pack.cards.find((item) => item.id === selectedCardId) ?? pack.cards[0];
+    pack.cards.find((item) => item.id === selection?.id) ?? pack.cards[0];
+  useLayoutEffect(() => {
+    if (selection?.focusAnswer) answerRef.current?.focus();
+  }, [selection]);
   const cardIndex = card
     ? pack.cards.findIndex((item) => item.id === card.id)
     : -1;
@@ -75,16 +81,19 @@ export function PackEditor({
       });
   };
   const selectCard = (id: string) => {
-    setSelectedCardId(id);
+    setSelection({ id });
     setNotice("");
+  };
+  const editCard = (id: string, notice = "") => {
+    setSelection({ id, focusAnswer: true });
+    setCardSearch("");
+    setNotice(notice);
   };
   const addCard = () => {
     if (pack.cards.length >= MAX_CARDS) return;
     const next = createEmptyCard();
     onChange({ ...pack, cards: [...pack.cards, next] });
-    setSelectedCardId(next.id);
-    setCardSearch("");
-    requestAnimationFrame(() => answerRef.current?.focus());
+    editCard(next.id);
   };
   const duplicateCard = () => {
     if (!card || pack.cards.length >= MAX_CARDS) return;
@@ -92,10 +101,10 @@ export function PackEditor({
     const cards = [...pack.cards];
     cards.splice(cardIndex + 1, 0, copy);
     onChange({ ...pack, cards });
-    setSelectedCardId(copy.id);
-    setCardSearch("");
-    setNotice("Card duplicated. Edit its answer and clue to make it your own.");
-    requestAnimationFrame(() => answerRef.current?.focus());
+    editCard(
+      copy.id,
+      "Card duplicated. Edit its answer and clue to make it your own.",
+    );
   };
   return (
     <div data-pack-editor="" className="min-w-0 space-y-6">
@@ -223,11 +232,7 @@ export function PackEditor({
                       type="button"
                       key={item.id}
                       className="min-h-9 font-bold text-[#005c58] underline decoration-[#87bcb1] underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-                      onClick={() => {
-                        selectCard(item.id);
-                        setCardSearch("");
-                        requestAnimationFrame(() => answerRef.current?.focus());
-                      }}
+                      onClick={() => editCard(item.id)}
                     >
                       Card {pack.cards.indexOf(item) + 1}
                     </button>
@@ -406,8 +411,9 @@ export function PackEditor({
                             (item) => item.id !== card.id,
                           ),
                         });
-                        setSelectedCardId(
-                          pack.cards[Math.max(0, cardIndex - 1)]?.id ?? null,
+                        const previous = pack.cards[cardIndex - 1];
+                        setSelection(
+                          previous ? { id: previous.id } : undefined,
                         );
                         setNotice("Card deleted.");
                       }

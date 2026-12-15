@@ -22,11 +22,13 @@ The December 2026 pass keeps the 60 audited source decks, ten-card rounds, versi
 - [ ] Review, merge and deploy the verified image with the previous digest recorded for rollback.
 
 The decision log is in [docs/improvements.tsv](docs/improvements.tsv).
-The standalone release candidate passed 426 unit and integration tests. The
+The standalone release candidate passed 427 unit and integration tests. The
 container passed 87 Playwright journeys across Chromium, Firefox and WebKit.
 At 1366×768 and 390×844 the catalog playthrough covered 1,320 source cards and
 ten Random Mix cards per viewport with no hidden-answer leaks, image errors or
-horizontal overflow. The [README](README.md#run-the-checks) describes the
+horizontal overflow. A same-origin rehearsal in all three browser engines
+carried a saved pack, single-pack backups, a 75-second timer and round history
+through an upgrade, rollback and second upgrade. The [README](README.md#run-the-checks) describes the
 repeatable checks. The release record belongs with the merged revision and
 published image digest.
 

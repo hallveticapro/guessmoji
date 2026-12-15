@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { MAX_PACKS, readBackupFile } from "@/lib/custom-packs";
 import { useCustomPacks } from "./useCustomPacks";
 import { PackEditor } from "./PackEditor";
@@ -9,20 +9,23 @@ import { primaryButtonClass, quietButtonClass, panelClass } from "./styles";
 import { Icon } from "@/components/ui/Icon";
 import { Emoji, EmojiText } from "@/components/ui/Emoji";
 
+type PackSelection = { id: string | null; focus?: "name" | "details" };
+
 export function PackStudio() {
   const library = useCustomPacks();
-  const [selectedId, setSelectedId] = useState<string | null>(() =>
-    typeof window === "undefined"
-      ? null
-      : new URLSearchParams(window.location.search).get("pack"),
-  );
+  const [selection, setSelection] = useState<PackSelection>(() => ({
+    id:
+      typeof window === "undefined"
+        ? null
+        : new URLSearchParams(window.location.search).get("pack"),
+  }));
   const [importError, setImportError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   const [packSearch, setPackSearch] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const pack =
-    library.packs.find((item) => item.id === selectedId) ?? library.packs[0];
+    library.packs.find((item) => item.id === selection.id) ?? library.packs[0];
   const atLimit = library.packs.length >= MAX_PACKS;
   const saving = library.saveState === "saving";
   const needsRecovery = library.saveState !== "saved" && !saving;
@@ -62,8 +65,21 @@ export function PackStudio() {
     return () => document.removeEventListener("click", protectNavigation, true);
   }, [library.saveState]);
 
-  function selectPack(id: string | null) {
-    setSelectedId(id);
+  useLayoutEffect(() => {
+    if (selection.focus === "name") {
+      document.getElementById("pack-name")?.focus();
+    } else if (
+      selection.focus === "details" &&
+      window.matchMedia("(width < 64rem)").matches
+    ) {
+      const details = document.getElementById("pack-title");
+      details?.focus({ preventScroll: true });
+      details?.scrollIntoView({ block: "start" });
+    }
+  }, [selection]);
+
+  function selectPack(id: string | null, focus?: PackSelection["focus"]) {
+    setSelection({ id, focus });
     setNotice(null);
     const url = new URL(window.location.href);
     if (id) url.searchParams.set("pack", id);
@@ -74,11 +90,8 @@ export function PackStudio() {
   function createPack() {
     const created = library.createPack();
     if (created) {
-      selectPack(created.id);
+      selectPack(created.id, "name");
       setPackSearch("");
-      requestAnimationFrame(() =>
-        document.getElementById("pack-name")?.focus(),
-      );
       setImportError(null);
     }
   }
@@ -303,17 +316,7 @@ export function PackStudio() {
                           type="button"
                           aria-pressed={item.id === pack?.id}
                           className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border p-3 text-left focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#007570] ${item.id === pack?.id ? "border-[#007570] bg-white shadow-[0_3px_0_#dbe9df]" : "border-transparent hover:border-[#8bc9c3] hover:bg-white/60"}`}
-                          onClick={() => {
-                            selectPack(item.id);
-                            if (window.matchMedia("(width < 64rem)").matches) {
-                              requestAnimationFrame(() => {
-                                const details =
-                                  document.getElementById("pack-title");
-                                details?.focus({ preventScroll: true });
-                                details?.scrollIntoView({ block: "start" });
-                              });
-                            }
-                          }}
+                          onClick={() => selectPack(item.id, "details")}
                         >
                           <span
                             className="max-w-12 shrink-0 overflow-hidden text-2xl"

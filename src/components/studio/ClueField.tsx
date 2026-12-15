@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { MAX_CLUE_EMOJI, PACK_LIMITS } from "@/lib/custom-packs";
 import { clueGlyphs, splitSymbols } from "@/lib/emoji";
 import { Icon } from "@/components/ui/Icon";
@@ -58,6 +58,13 @@ export function ClueField({
   onChange: (value: string) => void;
 }) {
   const field = useRef<HTMLInputElement>(null);
+  const pendingCaret = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const caret = pendingCaret.current;
+    if (caret === null) return;
+    pendingCaret.current = null;
+    field.current?.setSelectionRange(caret, caret);
+  }, [value]);
   const [replacing, setReplacing] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const symbols = clueGlyphs(value);
@@ -78,11 +85,12 @@ export function ClueField({
 
   function commit(next: string, caret: number) {
     setReplacing(false);
+    if (next === value) {
+      field.current?.setSelectionRange(caret, caret);
+      return;
+    }
+    pendingCaret.current = caret;
     onChange(next);
-    requestAnimationFrame(() => {
-      const input = field.current;
-      if (input?.value === next) input.setSelectionRange(caret, caret);
-    });
   }
   function insertEmoji(glyph: string) {
     const start = field.current?.selectionStart ?? value.length;

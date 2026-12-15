@@ -98,6 +98,23 @@ afterEach(() => {
 });
 
 describe("custom pack editing", () => {
+  it("focuses the new answer as the card appears and respects the next field choice", async () => {
+    render(<Editor initialPack={{ ...pack, cards: [] }} />);
+    for (const action of ["Add card", "Duplicate card", "Card 1"]) {
+      act(() => button(action).click());
+      const answer = container.querySelector<HTMLInputElement>(
+        'input[placeholder="What should players guess?"]',
+      )!;
+      expect(document.activeElement).toBe(answer);
+      const clue = container.querySelector<HTMLInputElement>(
+        'input[aria-describedby~="clue-help"]',
+      )!;
+      clue.focus();
+      await new Promise(requestAnimationFrame);
+      expect(document.activeElement).toBe(clue);
+    }
+  });
+
   it("duplicates a card with a new identity and selects the new copy", () => {
     const onEdit = vi.fn();
     render(<Editor onEdit={onEdit} />);
@@ -133,7 +150,7 @@ describe("custom pack editing", () => {
     expect(onEdit).not.toHaveBeenCalled();
   });
 
-  it("inserts an emoji at the clue cursor and keeps every other field", () => {
+  it("inserts at the cursor and keeps a fresh selection and every other field", async () => {
     const onEdit = vi.fn();
     render(<Editor onEdit={onEdit} />);
     const input = container.querySelector<HTMLInputElement>(
@@ -147,6 +164,14 @@ describe("custom pack editing", () => {
       cards: [{ ...pack.cards[0], emojis: "🚀🌤️🧩" }, pack.cards[1]],
     });
     expect(input.value).toBe("🚀🌤️🧩");
+    expect(input.selectionStart).toBe("🚀".length);
+    input.setSelectionRange(0, 2);
+    await new Promise(requestAnimationFrame);
+    expect([input.selectionStart, input.selectionEnd]).toEqual([0, 2]);
+    act(() => button("Add rocket emoji").click());
+    expect(input.value).toBe("🚀🌤️🧩");
+    expect([input.selectionStart, input.selectionEnd]).toEqual([2, 2]);
+    expect(onEdit).toHaveBeenCalledTimes(1);
   });
 
   it("loads the tray on demand and removes complete graphemes, including trailing spaces", () => {
