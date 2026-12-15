@@ -108,6 +108,30 @@ test("a saved pack survives refresh, export, import, play and exit", async ({
   ).toBe("animals");
 });
 
+test("eight emoji stay in view while typing, as well as in the saved preview", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await createPack(page);
+  await button(page, "Add card").click();
+  const field = page.getByPlaceholder("Paste or choose emoji");
+  for (const clue of ["👩🏽‍🚀 🇨🇦 🦄 ⭐️ 3️⃣ 🍀 🚀 🎒", "👨‍👩‍👧‍👦 🐥 👨🏼‍🦱 ✌️ 🦩 🐸 🤗 🐠"]) {
+    await field.fill(clue);
+    const overflow = await field.evaluate(async (el) => {
+      await document.fonts.ready;
+      return el.scrollWidth - el.clientWidth;
+    });
+    expect(overflow).toBeLessThanOrEqual(1);
+    await field.blur();
+    const preview = page.locator(".emoji-entry:not(.emoji-icon) > span");
+    await expect(preview).toBeVisible();
+    expect(
+      await preview.evaluate((el) => el.scrollWidth - el.clientWidth),
+    ).toBeLessThanOrEqual(1);
+    await expect(field).toHaveValue(clue);
+  }
+});
+
 test("simultaneous first edits leave one saved writer and both drafts intact", async ({
   page,
   context,

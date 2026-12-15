@@ -142,6 +142,7 @@ html { font-synthesis: none; }
 }
 .emoji-entry { position: relative; container-type: inline-size; display: grid; min-width: 0; margin-top: 8px; }
 .emoji-entry input { margin-top: 0; font-size: 1.45rem; line-height: 1.2; }
+.emoji-entry:not(.emoji-icon) input { font-size: clamp(1rem, 7cqw, 1.45rem); }
 .emoji-entry input::placeholder { font-size: 1rem; }
 .emoji-entry > span {
   position: absolute;
