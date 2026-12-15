@@ -148,7 +148,11 @@ export function PackStudio() {
         ) : (
           <>
             {needsRecovery && (
-              <div className="mb-5 rounded-2xl border border-[#e2c77f] bg-[#fff6dc] px-4 py-3">
+              <div
+                id="save-recovery"
+                tabIndex={-1}
+                className="mb-5 scroll-mt-4 rounded-2xl border border-[#e2c77f] bg-[#fff6dc] px-4 py-3"
+              >
                 <p role="alert" className="flex items-center gap-2 font-bold">
                   <Icon name="warning" size={17} />
                   {library.saveState === "conflict"
@@ -278,7 +282,7 @@ export function PackStudio() {
                     Back up all packs
                   </button>
                 )}
-                {library.packs.length > 5 && (
+                {(library.packs.length > 5 || Boolean(packSearch)) && (
                   <label className="mt-4 block text-sm font-bold">
                     Find a pack
                     <input
@@ -298,7 +302,17 @@ export function PackStudio() {
                           type="button"
                           aria-pressed={item.id === pack?.id}
                           className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border p-3 text-left focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-[#007570] ${item.id === pack?.id ? "border-[#007570] bg-white shadow-[0_3px_0_#dbe9df]" : "border-transparent hover:border-[#8bc9c3] hover:bg-white/60"}`}
-                          onClick={() => selectPack(item.id)}
+                          onClick={() => {
+                            selectPack(item.id);
+                            if (window.matchMedia("(width < 64rem)").matches) {
+                              requestAnimationFrame(() => {
+                                const details =
+                                  document.getElementById("pack-title");
+                                details?.focus({ preventScroll: true });
+                                details?.scrollIntoView({ block: "start" });
+                              });
+                            }
+                          }}
                         >
                           <span
                             className="max-w-12 shrink-0 overflow-hidden text-2xl"
@@ -340,6 +354,7 @@ export function PackStudio() {
                   key={pack.id}
                   pack={pack}
                   saved={library.saveState === "saved"}
+                  needsRecovery={needsRecovery}
                   onChange={(next) => {
                     if (notice) setNotice(null);
                     library.updatePack(next);

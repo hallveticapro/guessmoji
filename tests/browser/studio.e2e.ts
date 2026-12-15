@@ -226,6 +226,12 @@ test("a damaged library stays byte-for-byte intact while a draft is recovered", 
   );
   await button(page, "New pack").click();
   await name(page).fill("Rescued draft");
+  await button(page, "Add card").click();
+  await page.getByPlaceholder("What should players guess?").fill("Forest");
+  await page.getByPlaceholder("Paste or choose emoji").fill("🌲🌲");
+  await page.getByRole("link", { name: "Review unsaved changes" }).click();
+  await expect(page.locator("#save-recovery")).toBeInViewport();
+  await expect(page.locator("a[href^='/studio/play']")).toHaveCount(0);
   await expect(button(page, "Play pack")).toBeDisabled();
   expect((await exportPack(page)).pack.name).toBe("Rescued draft");
   expect(
@@ -397,4 +403,80 @@ test("a full clue can replace a selection and remove a whole joined emoji", asyn
   await expect(saved(page)).toBeVisible();
   await page.reload();
   await expect(clue).toHaveValue("🚀🌜🌛🌝🌚💫🌌⭐");
+});
+
+test("filtered cards and packs keep their search visible when deletions leave five items", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/");
+  await page.evaluate((key) => {
+    const packs = Array.from({ length: 6 }, (_, i) => ({
+      id: String(i),
+      name: (i < 2 ? "Garden" : "Forest") + i,
+      icon: "🌱",
+      description: "",
+      createdAt: 1,
+      updatedAt: 1,
+      cards: Array.from({ length: 6 }, (_, n) => ({
+        id: String(n),
+        answer: (n < 2 ? "Seed" : "Flower") + n,
+        emojis: "🌱🌱",
+        hint: "",
+        explanation: "",
+        difficulty: "easy",
+      })),
+    }));
+    localStorage.setItem(key, JSON.stringify({ version: 1, packs }));
+  }, storageKey);
+  await page.goto("/studio");
+  const packs = page.getByRole("searchbox", { name: "Find a pack" });
+  const cards = page.getByRole("searchbox", { name: "Find a card" });
+  page.on("dialog", (d) => d.accept());
+  await packs.fill("Garden");
+  await page.getByRole("button", { name: /Garden1/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Pack details" }),
+  ).toBeFocused();
+  await expect(name(page)).toBeInViewport({ ratio: 1 });
+  await cards.fill("Seed");
+  await button(page, "Delete card").click();
+  await expect(cards).toHaveValue("Seed");
+  await cards.fill("");
+  await expect(page.locator('[aria-label="Choose a card"] button')).toHaveCount(
+    5,
+  );
+  await button(page, "Delete pack").click();
+  await expect(packs).toHaveValue("Garden");
+  await packs.fill("");
+  await expect(page.locator("aside li button")).toHaveCount(5);
+});
+
+test("the end of the editor can add another card, review unfinished work and play a saved pack", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await createPack(page);
+  const answer = page.getByPlaceholder("What should players guess?");
+  const emojis = page.getByPlaceholder("Paste or choose emoji");
+  await button(page, "Add card").click();
+  await answer.fill("Sun");
+  await emojis.fill("☀️");
+  const another = button(page, "Add another card");
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  await expect(another).toBeInViewport({ ratio: 1 });
+  await another.click();
+  await expect(answer).toBeFocused();
+  await expect(answer).toHaveValue("");
+  await page.getByRole("link", { name: "Review pack" }).click();
+  await expect(page.locator("#play-requirements")).toBeInViewport();
+  await answer.fill("Moon");
+  await emojis.fill("🌙");
+  await expect(saved(page)).toBeVisible();
+  await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
+  const play = page.getByRole("link", { name: "Play 2 cards" });
+  await expect(play).toBeInViewport({ ratio: 1 });
+  await play.click();
+  await expect(page.getByText("1 / 2", { exact: false })).toBeVisible();
+  await expect(button(page, "Reveal")).toBeVisible();
 });

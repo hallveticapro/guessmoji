@@ -24,11 +24,13 @@ import {
 export function PackEditor({
   pack,
   saved,
+  needsRecovery = false,
   onChange,
   onDelete,
 }: {
   pack: CustomPack;
   saved: boolean;
+  needsRecovery?: boolean;
   onChange: (pack: CustomPack) => void;
   onDelete: () => void;
 }) {
@@ -52,6 +54,8 @@ export function PackEditor({
   const ready = Boolean(
     pack.name.trim() && pack.cards.length && !unfinished.length,
   );
+  const playHref =
+    saved && ready ? `/studio/play?id=${encodeURIComponent(pack.id)}` : null;
   const visibleCards = pack.cards
     .map((item, index) => ({ item, index }))
     .filter(({ item, index }) =>
@@ -98,7 +102,11 @@ export function PackEditor({
       <section aria-labelledby="pack-title" className={panelClass}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <h2 id="pack-title" className="text-2xl font-bold">
+            <h2
+              id="pack-title"
+              tabIndex={-1}
+              className="scroll-mt-10 text-2xl font-bold"
+            >
               Pack details
             </h2>
           </div>
@@ -120,9 +128,10 @@ export function PackEditor({
               <Icon name="download" size={18} />
               Export backup
             </button>
-            {saved && ready ? (
+            {playHref ? (
               <Link
-                href={`/studio/play?id=${encodeURIComponent(pack.id)}`}
+                href={playHref}
+                prefetch={false}
                 className={primaryButtonClass}
               >
                 <Icon name="play" size={18} />
@@ -193,7 +202,8 @@ export function PackEditor({
         </label>
         <div
           id="play-requirements"
-          className={`mt-5 rounded-2xl px-4 py-3 text-sm leading-6 ${!ready ? "bg-[#fff6dc]" : "bg-[#def7ee]"}`}
+          tabIndex={-1}
+          className={`mt-5 scroll-mt-6 rounded-2xl px-4 py-3 text-sm leading-6 ${!ready ? "bg-[#fff6dc]" : "bg-[#def7ee]"}`}
         >
           {!ready ? (
             <>
@@ -287,7 +297,7 @@ export function PackEditor({
           </div>
         ) : (
           <>
-            {pack.cards.length > 5 && (
+            {(pack.cards.length > 5 || Boolean(cardSearch)) && (
               <label className="relative mt-5 block">
                 <span className="sr-only">Find a card</span>
                 <span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-[#617782]">
@@ -505,6 +515,39 @@ export function PackEditor({
                 <div className="min-w-0 xl:sticky xl:top-6">
                   <PackPreview key={card.id} card={card} packName={pack.name} />
                 </div>
+              </div>
+              <div className="mt-6 flex flex-wrap justify-end gap-3 border-t border-[#dfebe3] pt-5 max-[410px]:flex-col">
+                {pack.cards.length < MAX_CARDS && (
+                  <button
+                    type="button"
+                    className={quietButtonClass}
+                    onClick={addCard}
+                  >
+                    <Icon name="plus" size={18} />
+                    Add another card
+                  </button>
+                )}
+                {playHref ? (
+                  <Link
+                    href={playHref}
+                    prefetch={false}
+                    className={primaryButtonClass}
+                  >
+                    <Icon name="play" size={18} />
+                    Play {pack.cards.length}{" "}
+                    {pack.cards.length === 1 ? "card" : "cards"}
+                  </Link>
+                ) : (
+                  <a
+                    href={
+                      needsRecovery ? "#save-recovery" : "#play-requirements"
+                    }
+                    className={quietButtonClass}
+                  >
+                    <Icon name={needsRecovery ? "warning" : "edit"} size={18} />
+                    {needsRecovery ? "Review unsaved changes" : "Review pack"}
+                  </a>
+                )}
               </div>
             </div>
           </>
