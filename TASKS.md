@@ -18,10 +18,17 @@ The December 2026 pass keeps the 60 audited source decks, ten-card rounds, versi
 - [x] Replace missing emoji glyphs, improve navigation and make categories searchable.
 - [x] Check keyboard, timer, audio, focus, reveal and replay behavior on wide and narrow screens.
 - [x] Improve editing, backup and recovery workflows without changing the saved format.
-- [ ] Repeat production playtests, compare captures and record final evidence.
+- [x] Repeat production playtests, compare captures and record final evidence.
 - [ ] Review, merge and deploy the verified image with the previous digest recorded for rollback.
 
 The decision log is in [docs/improvements.tsv](docs/improvements.tsv).
+The standalone release candidate passed 426 unit and integration tests. The
+container passed 87 Playwright journeys across Chromium, Firefox and WebKit.
+At 1366×768 and 390×844 the catalog playthrough covered 1,320 source cards and
+ten Random Mix cards per viewport with no hidden-answer leaks, image errors or
+horizontal overflow. The [README](README.md#run-the-checks) describes the
+repeatable checks. The release record belongs with the merged revision and
+published image digest.
 
 ## Current Scope Update
 
