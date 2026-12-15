@@ -100,4 +100,11 @@ test("a phone host can build a pack and recover from bad data accessibly", async
   const response = await page.goto("/missing");
   expect(response?.status()).toBe(404);
   await audit(page, "Page not found");
+  await page.setViewportSize({ width: 320, height: 568 });
+  const missing = await page.goto("/play/no-such-category");
+  expect(missing?.status()).toBe(404);
+  const choose = page.getByRole("link", { name: "Choose a category" });
+  await expect(choose).toBeInViewport({ ratio: 1 });
+  await choose.click();
+  await expect(page.getByRole("searchbox")).toBeVisible();
 });
