@@ -16,6 +16,8 @@ type SettingsProps = {
   returnLabel: string;
   canGoPrevious: boolean;
   timerDuration: number;
+  letterShortcuts: boolean;
+  onLetterShortcutsChange: () => void;
   audio: ReturnType<typeof useGameAudio>;
   screen: ReturnType<typeof useFullscreenMode>;
   onClose: () => void;
@@ -89,6 +91,8 @@ export function GameControls({
   returnLabel,
   canGoPrevious,
   timerDuration,
+  letterShortcuts,
+  onLetterShortcutsChange,
   audio,
   screen,
   onClose,
@@ -125,7 +129,7 @@ export function GameControls({
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            apply(coerceTimerSeconds(timer.current?.value ?? 0));
+            apply(coerceTimerSeconds(timer.current?.valueAsNumber ?? 0));
           }}
         >
           <label htmlFor="timer-seconds">
@@ -193,37 +197,51 @@ export function GameControls({
             Keyboard shortcuts
             <Icon name="chevron-down" />
           </summary>
+          <button
+            type="button"
+            role="switch"
+            aria-checked={letterShortcuts}
+            onClick={onLetterShortcutsChange}
+            className={styles.letterToggle}
+          >
+            Letter shortcuts
+            <span aria-hidden="true" className={styles.switch} />
+          </button>
           <dl>
             <div>
               <dt>Reveal or hide answer</dt>
               <dd>Space</dd>
             </div>
             <div>
-              <dt>Show or hide hint</dt>
-              <dd>H</dd>
-            </div>
-            <div>
               <dt>Previous or next clue</dt>
               <dd>← &nbsp; →</dd>
             </div>
             <div>
-              <dt>Shuffle this round</dt>
-              <dd>S</dd>
-            </div>
-            <div>
-              <dt>Restart this round</dt>
-              <dd>R</dd>
-            </div>
-            {screen.available && (
-              <div>
-                <dt>Fullscreen</dt>
-                <dd>F</dd>
-              </div>
-            )}
-            <div>
               <dt>Close settings or hide answer</dt>
               <dd>Esc</dd>
             </div>
+            {letterShortcuts && (
+              <>
+                <div>
+                  <dt>Show or hide hint</dt>
+                  <dd>H</dd>
+                </div>
+                <div>
+                  <dt>Shuffle this round</dt>
+                  <dd>S</dd>
+                </div>
+                <div>
+                  <dt>Restart this round</dt>
+                  <dd>R</dd>
+                </div>
+                {screen.available && (
+                  <div>
+                    <dt>Fullscreen</dt>
+                    <dd>F</dd>
+                  </div>
+                )}
+              </>
+            )}
           </dl>
         </details>
         <Link className={styles.exit} href={returnHref} prefetch={false}>

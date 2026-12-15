@@ -13,11 +13,17 @@ type GameKeyboardState = {
   isAnswerVisible: boolean;
   isComplete: boolean;
   isSettingsOpen: boolean;
+  letterShortcuts?: boolean;
 };
 
 export function getGameKeyboardAction(
   key: string,
-  { isAnswerVisible, isComplete, isSettingsOpen }: GameKeyboardState,
+  {
+    isAnswerVisible,
+    isComplete,
+    isSettingsOpen,
+    letterShortcuts = true,
+  }: GameKeyboardState,
 ): GameKeyboardAction | null {
   if (key === "Escape") {
     return isSettingsOpen ? "close-settings" : "hide-clues";
@@ -38,6 +44,8 @@ export function getGameKeyboardAction(
   if (key === "ArrowLeft") {
     return "previous";
   }
+
+  if (!letterShortcuts) return null;
 
   const normalizedKey = key.toLowerCase();
 

@@ -1,5 +1,10 @@
 "use client";
 
+import {
+  browserStorage,
+  readPreference,
+  savePreference,
+} from "@/lib/browser-preferences";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -52,13 +57,7 @@ type Round = {
   unsavedHistory?: string[];
 };
 
-function browserStorage() {
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
-}
+const LETTER_SHORTCUTS_KEY = "guessmoji:letterShortcuts";
 
 function focusOnCompletion(heading: HTMLHeadingElement | null) {
   heading?.focus({ preventScroll: true });
@@ -108,6 +107,9 @@ export function GameBoard({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [face, setFace] = useState<Face>("clue");
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [letterShortcuts, setLetterShortcuts] = useState(
+    () => readPreference(LETTER_SHORTCUTS_KEY) !== "off",
+  );
   const audio = useGameAudio();
   const { play } = audio;
   const screen = useFullscreenMode();
@@ -218,6 +220,7 @@ export function GameBoard({
   const handleKey = useEffectEvent((event: KeyboardEvent) => {
     if (!currentPuzzle || !shouldHandleGameKey(event)) return;
     const action = getGameKeyboardAction(event.key, {
+      letterShortcuts,
       isAnswerVisible: revealed,
       isComplete: complete,
       isSettingsOpen: settingsOpen,
@@ -397,8 +400,10 @@ export function GameBoard({
                 type="button"
                 className={styles.tool + " " + styles.fullscreen}
                 aria-label={fullscreenAction}
-                aria-keyshortcuts="F"
-                title={fullscreenAction + " (F)"}
+                aria-keyshortcuts={letterShortcuts ? "F" : undefined}
+                title={
+                  letterShortcuts ? fullscreenAction + " (F)" : fullscreenAction
+                }
                 onClick={screen.toggleFullscreenMode}
               >
                 <Icon
@@ -425,7 +430,9 @@ export function GameBoard({
           data-face={face}
           key={currentPuzzle.id}
           role="region"
-          aria-label={revealed ? "Card answer" : hint ? "Card hint" : "Emoji clue"}
+          aria-label={
+            revealed ? "Card answer" : hint ? "Card hint" : "Emoji clue"
+          }
           tabIndex={hint || revealed ? 0 : undefined}
         >
           <div className={styles.cardBody}>
@@ -477,8 +484,11 @@ export function GameBoard({
                   className="button button-mint"
                   onClick={toggleHint}
                   aria-pressed={hint}
-                  aria-keyshortcuts="H"
-                  title={hint ? "Hide hint (H)" : "Show hint (H)"}
+                  aria-keyshortcuts={letterShortcuts ? "H" : undefined}
+                  title={
+                    (hint ? "Hide hint" : "Show hint") +
+                    (letterShortcuts ? " (H)" : "")
+                  }
                 >
                   <Icon name="bulb" size={22} />
                   {hint ? "Hide Hint" : "Hint"}
@@ -518,6 +528,14 @@ export function GameBoard({
           returnHref={returnHref}
           returnLabel={exitLabel}
           timerDuration={timerDuration}
+          letterShortcuts={letterShortcuts}
+          onLetterShortcutsChange={() => {
+            setLetterShortcuts(!letterShortcuts);
+            savePreference(
+              LETTER_SHORTCUTS_KEY,
+              letterShortcuts ? "off" : "on",
+            );
+          }}
           audio={audio}
           screen={screen}
           canGoPrevious={currentIndex > 0}

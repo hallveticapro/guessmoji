@@ -57,6 +57,17 @@ describe("game keyboard shortcuts", () => {
     },
   );
 
+  it("allows dictation without triggering a single-letter command", () => {
+    const state = { ...baseState, letterShortcuts: false };
+    for (const key of ["s", "r", "h", "f", "S", "R", "H", "F"]) {
+      expect(getGameKeyboardAction(key, state)).toBeNull();
+    }
+    expect(getGameKeyboardAction("ArrowLeft", state)).toBe("previous");
+    expect(getGameKeyboardAction("ArrowRight", state)).toBe("next");
+    expect(getGameKeyboardAction(" ", state)).toBe("toggle-answer");
+    expect(getGameKeyboardAction("Escape", state)).toBe("hide-clues");
+  });
+
   it("closes settings before hiding clues on Escape", () => {
     expect(
       getGameKeyboardAction("Escape", {

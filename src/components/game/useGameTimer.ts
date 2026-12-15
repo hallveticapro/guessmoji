@@ -1,3 +1,4 @@
+import { readPreference, savePreference } from "@/lib/browser-preferences";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { coerceTimerSeconds } from "./timer";
 
@@ -6,7 +7,7 @@ type Countdown = { duration: number };
 
 export function useGameTimer(held = false) {
   const [countdown, setCountdown] = useState<Countdown>(() => ({
-    duration: getSavedTimerDuration(),
+    duration: coerceTimerSeconds(readPreference(TIMER_PREFERENCE_KEY) ?? 0),
   }));
   const [timeRemaining, setTimeRemaining] = useState(countdown.duration);
   const [paused, setPaused] = useState(false);
@@ -51,11 +52,7 @@ export function useGameTimer(held = false) {
     (duration: number, shouldStop: boolean) => {
       const seconds = coerceTimerSeconds(duration);
       start(seconds, shouldStop);
-      try {
-        window.localStorage.setItem(TIMER_PREFERENCE_KEY, String(seconds));
-      } catch {
-        return;
-      }
+      savePreference(TIMER_PREFERENCE_KEY, String(seconds));
     },
     [start],
   );
@@ -70,15 +67,4 @@ export function useGameTimer(held = false) {
     timeRemaining,
     paused,
   };
-}
-
-function getSavedTimerDuration() {
-  if (typeof window === "undefined") return 0;
-  try {
-    return coerceTimerSeconds(
-      window.localStorage.getItem(TIMER_PREFERENCE_KEY) ?? 0,
-    );
-  } catch {
-    return 0;
-  }
 }

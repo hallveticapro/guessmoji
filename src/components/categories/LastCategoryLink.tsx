@@ -1,5 +1,6 @@
 "use client";
 
+import { readPreference } from "@/lib/browser-preferences";
 import Link from "next/link";
 import { useEffect, useSyncExternalStore } from "react";
 import { Icon } from "@/components/ui/Icon";
@@ -14,11 +15,7 @@ type LastCategoryLinkProps = {
 };
 
 function readSlug() {
-  try {
-    return window.localStorage.getItem(LAST_CATEGORY_SLUG_KEY);
-  } catch {
-    return null;
-  }
+  return readPreference(LAST_CATEGORY_SLUG_KEY);
 }
 
 function subscribe(refresh: () => void) {

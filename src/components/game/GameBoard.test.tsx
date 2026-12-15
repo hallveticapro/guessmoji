@@ -671,6 +671,39 @@ describe("GameBoard", () => {
     }
   });
 
+  it("can switch off letter commands for this game when preferences are unavailable", async () => {
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new DOMException("Denied", "SecurityError");
+    });
+    const { container, root } = renderGameBoard(categories[0], sourcePuzzles);
+    try {
+      await flushEffects();
+      expect(container.querySelector('[aria-keyshortcuts="H"]')).not.toBeNull();
+      for (const label of [
+        "Open game settings",
+        "Letter shortcuts",
+        "Close settings",
+      ]) {
+        await act(async () => clickButton(container, label));
+      }
+      expect(container.querySelector('[aria-keyshortcuts="H"]')).toBeNull();
+      const key = new KeyboardEvent("keydown", {
+        key: "h",
+        bubbles: true,
+        cancelable: true,
+      });
+      await act(async () => {
+        window.dispatchEvent(key);
+      });
+      expect(key.defaultPrevented).toBe(false);
+      expect(container.textContent).not.toContain(puzzle.hint);
+      await act(async () => clickButton(container, "Hint"));
+      expect(container.textContent).toContain(puzzle.hint);
+    } finally {
+      await unmountGameBoard(root, container);
+    }
+  });
+
   it("syncs browser fullscreen state and reports denied requests without losing the round", async () => {
     const request = vi.fn().mockRejectedValue(new Error("Denied"));
     Object.defineProperty(document, "fullscreenEnabled", {

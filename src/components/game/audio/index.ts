@@ -1,5 +1,6 @@
 "use client";
 
+import { browserStorage } from "@/lib/browser-preferences";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AUDIO_SETTINGS_KEY,
@@ -32,15 +33,6 @@ type AudioWindow = Window & { webkitAudioContext?: typeof AudioContext };
 function getAudioConstructor() {
   if (typeof window === "undefined") return undefined;
   return window.AudioContext ?? (window as AudioWindow).webkitAudioContext;
-}
-
-function browserStorage(): Storage | undefined {
-  if (typeof window === "undefined") return undefined;
-  try {
-    return window.localStorage;
-  } catch {
-    return undefined;
-  }
 }
 
 function activeGesture() {

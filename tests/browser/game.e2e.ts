@@ -301,3 +301,44 @@ test("hosts return to their filtered choices without saving the search", async (
   await expect(button(page, "All categories")).toBeInViewport({ ratio: 0.98 });
   await expect(page.locator("#category-results a")).toHaveCount(60);
 });
+
+test("letter commands can be disabled without losing buttons, Space or arrows", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/play/animals");
+  const play = page.locator("[data-face]");
+  const dialog = page.getByRole("dialog");
+  const toggle = dialog.getByRole("switch", { name: "Letter shortcuts" });
+  const open = async () => {
+    await button(page, "Open game settings").click();
+    await dialog.getByText("Keyboard shortcuts", { exact: true }).click();
+  };
+  await open();
+  await expect(toggle).toBeChecked();
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+  await expect(dialog.getByText("Show or hide hint")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await expect(button(page, "Hint")).not.toHaveAttribute(
+    "aria-keyshortcuts",
+    "H",
+  );
+  await page.reload();
+  await expect(play).toHaveAttribute("data-face", "clue");
+  await page.keyboard.press("ArrowRight");
+  for (const key of ["h", "s", "Shift+R", "f"]) await page.keyboard.press(key);
+  await expect(play).toHaveAttribute("data-face", "clue");
+  await expect(page.getByText("2 / 10", { exact: false })).toBeVisible();
+  await page.keyboard.press("Space");
+  await expect(play).toHaveAttribute("data-face", "answer");
+  await page.keyboard.press("Escape");
+  await button(page, "Hint").click();
+  await expect(play).toHaveAttribute("data-face", "hint");
+  await open();
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await page.keyboard.press("Escape");
+  await page.keyboard.press("h");
+  await expect(play).toHaveAttribute("data-face", "clue");
+});
