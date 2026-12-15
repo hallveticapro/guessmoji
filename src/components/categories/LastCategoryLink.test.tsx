@@ -66,6 +66,36 @@ describe("LastCategoryLink", () => {
     expect(window.localStorage.getItem(LAST_CATEGORY_SLUG_KEY)).toBeNull();
   });
 
+  it("updates the previous category when a different tab plays or clears it", () => {
+    render();
+    expect(container.querySelector("a")).toBeNull();
+    window.localStorage.setItem(LAST_CATEGORY_SLUG_KEY, "pixar");
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", {
+          key: LAST_CATEGORY_SLUG_KEY,
+          newValue: "pixar",
+        }),
+      );
+    });
+    expect(container.querySelector("a")?.getAttribute("href")).toBe(
+      "/play/pixar",
+    );
+    window.localStorage.clear();
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: null }));
+    });
+    expect(container.querySelector("a")).toBeNull();
+  });
+  it("hides a retired slug even if clearing it is denied", () => {
+    window.localStorage.setItem(LAST_CATEGORY_SLUG_KEY, "retired");
+    vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => {
+      throw new DOMException("Denied", "SecurityError");
+    });
+    expect(render).not.toThrow();
+    expect(container.querySelector("a")).toBeNull();
+  });
+
   it("keeps category browsing available when storage reads are denied", () => {
     vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
       throw new DOMException("Access denied", "SecurityError");

@@ -266,3 +266,38 @@ test("a scrolled custom hint reveals the start of the answer and supports the ke
   await expect(scrollable).toHaveAttribute("data-face", "clue");
   await expect(button(page, "Reveal")).toBeVisible();
 });
+
+test("hosts return to their filtered choices without saving the search", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto("/categories");
+  const search = page.getByRole("searchbox");
+  const topic = button(page, "Nature");
+  const deck = page.locator('#category-results a[href="/play/animals"]');
+  await topic.click();
+  await search.fill("aniMalS");
+  const count = await page.locator("#category-results a").count();
+  expect(count).toBeGreaterThan(0);
+  for (const back of ["link", "history"]) {
+    await deck.click();
+    await expect(button(page, "Reveal")).toBeVisible();
+    if (back === "link")
+      await page.getByRole("link", { name: "Back to Categories" }).click();
+    else await page.goBack();
+    await expect(search).toHaveValue("aniMalS");
+    await expect(topic).toHaveAttribute("aria-pressed", "true");
+    await expect(topic).toBeInViewport({ ratio: 0.98 });
+    await expect(page.locator("#category-results a")).toHaveCount(count);
+    await expect(page.getByText("Last played")).toBeVisible();
+    expect(page.url()).not.toContain("aniMalS");
+    expect(
+      await page.evaluate(() => JSON.stringify([sessionStorage, localStorage])),
+    ).not.toContain("aniMalS");
+  }
+  await button(page, "Reset filters").click();
+  await expect(search).toHaveValue("");
+  await expect(search).toBeFocused();
+  await expect(button(page, "All categories")).toBeInViewport({ ratio: 0.98 });
+  await expect(page.locator("#category-results a")).toHaveCount(60);
+});

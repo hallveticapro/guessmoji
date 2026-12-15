@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useSyncExternalStore } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Emoji } from "@/components/ui/Emoji";
 import styles from "./categories.module.css";
@@ -10,34 +10,43 @@ import { LAST_CATEGORY_SLUG_KEY, resolveLastCategory } from "./last-category";
 
 type LastCategoryLinkProps = {
   categories: Category[];
+  onNavigate?: () => void;
 };
 
-export function LastCategoryLink({ categories }: LastCategoryLinkProps) {
-  const [lastCategory, setLastCategory] = useState<Category | null>(null);
+function readSlug() {
+  try {
+    return window.localStorage.getItem(LAST_CATEGORY_SLUG_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function subscribe(refresh: () => void) {
+  function update(event: StorageEvent) {
+    if (event.key === LAST_CATEGORY_SLUG_KEY || event.key === null) refresh();
+  }
+  window.addEventListener("storage", update);
+  return () => window.removeEventListener("storage", update);
+}
+
+export function LastCategoryLink({
+  categories,
+  onNavigate,
+}: LastCategoryLinkProps) {
+  const slug = useSyncExternalStore(subscribe, readSlug, () => null);
+  const { category: lastCategory, shouldClearSavedSlug } = resolveLastCategory(
+    categories,
+    slug,
+  );
 
   useEffect(() => {
-    const timeoutId = window.setTimeout(() => {
-      try {
-        const savedSlug = window.localStorage.getItem(LAST_CATEGORY_SLUG_KEY);
-        const { category, shouldClearSavedSlug } = resolveLastCategory(
-          categories,
-          savedSlug,
-        );
-
-        setLastCategory(category);
-
-        if (shouldClearSavedSlug) {
-          window.localStorage.removeItem(LAST_CATEGORY_SLUG_KEY);
-        }
-      } catch {
-        setLastCategory(null);
-      }
-    }, 0);
-
-    return () => {
-      window.clearTimeout(timeoutId);
-    };
-  }, [categories]);
+    if (!shouldClearSavedSlug || readSlug() !== slug) return;
+    try {
+      window.localStorage.removeItem(LAST_CATEGORY_SLUG_KEY);
+    } catch {
+      return;
+    }
+  }, [slug, shouldClearSavedSlug]);
 
   if (!lastCategory) {
     return null;
@@ -55,6 +64,7 @@ export function LastCategoryLink({ categories }: LastCategoryLinkProps) {
       <Link
         href={`/play/${lastCategory.slug}`}
         prefetch={false}
+        onNavigate={onNavigate}
         className={styles.lastAction}
       >
         Play another round <Icon name="arrow-right" size={18} />

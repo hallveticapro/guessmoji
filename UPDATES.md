@@ -113,3 +113,4 @@
 2026-12-14 19:40: Keep the clue visible while the host scrolls a long explanation on a landscape phone.
 2026-12-14 19:41: Reuse verified, unchanged packs on save while preserving the v1 file format and synchronous persistence.
 2026-12-14 19:44: Replace selections in full clues, remove a whole emoji with one tap and load the tray on demand.
+2026-12-14 19:46: Keep the host’s filters on return from a game and refresh the last-played link when another tab changes it.

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/ui/Icon";
 import { Emoji } from "@/components/ui/Emoji";
 import { getCategoryThemeStyle } from "@/lib/category-theme";
@@ -14,13 +14,33 @@ import {
 } from "./category-browser";
 import styles from "./categories.module.css";
 
+// Keep a search in this tab only for the return trip from a game.
+let onReturn: { query: string; group: CategoryGroup } | undefined;
+
 export function CategoryBrowser({
   categories,
 }: {
   categories: CategoryListing[];
 }) {
-  const [query, setQuery] = useState("");
-  const [group, setGroup] = useState<CategoryGroup>("all");
+  const [query, setQuery] = useState(() => onReturn?.query ?? "");
+  const [group, setGroup] = useState<CategoryGroup>(
+    () => onReturn?.group ?? "all",
+  );
+  const selectedTopic = useRef<HTMLButtonElement>(null);
+  function rememberSelection() {
+    onReturn = { query, group };
+  }
+
+  useLayoutEffect(() => {
+    onReturn = undefined;
+    const topic = selectedTopic.current;
+    const row = topic?.parentElement;
+    if (!topic || !row || row.scrollWidth <= row.clientWidth) return;
+    const left = topic.offsetLeft - row.scrollLeft;
+    if (left < 0 || left + topic.offsetWidth > row.clientWidth)
+      row.scrollLeft =
+        topic.offsetLeft - (row.clientWidth - topic.offsetWidth) / 2;
+  }, [group]);
   const searchRef = useRef<HTMLInputElement>(null);
   const themedCategories = useMemo(
     () => categories.filter((category) => category.id !== "random-mix"),
@@ -53,6 +73,7 @@ export function CategoryBrowser({
             {randomMix && (
               <Link
                 href={`/play/${randomMix.slug}`}
+                onNavigate={rememberSelection}
                 prefetch={false}
                 className={styles.randomMix}
               >
@@ -68,7 +89,10 @@ export function CategoryBrowser({
           </div>
         </div>
 
-        <LastCategoryLink categories={categories} />
+        <LastCategoryLink
+          categories={categories}
+          onNavigate={rememberSelection}
+        />
 
         <div className={styles.browse}>
           <div className={styles.search}>
@@ -115,6 +139,7 @@ export function CategoryBrowser({
                 key={item.id}
                 type="button"
                 aria-pressed={item.id === group}
+                ref={item.id === group ? selectedTopic : undefined}
                 onClick={() => setGroup(item.id)}
               >
                 <span aria-hidden="true">
@@ -141,6 +166,7 @@ export function CategoryBrowser({
               <Link
                 key={category.id}
                 href={`/play/${category.slug}`}
+                onNavigate={rememberSelection}
                 prefetch={false}
                 className={styles.card}
               >
