@@ -26,10 +26,8 @@ export function writeCategoryRoundHistory(
   storage: Pick<Storage, "getItem" | "setItem"> | undefined,
   categoryId: string,
   seenIds: readonly string[],
-): void {
-  if (!storage) {
-    return;
-  }
+): boolean {
+  if (!storage) return false;
 
   try {
     const existingDocument = readDocument(storage);
@@ -43,8 +41,9 @@ export function writeCategoryRoundHistory(
     };
 
     storage.setItem(ROUND_HISTORY_STORAGE_KEY, JSON.stringify(document));
+    return true;
   } catch {
-    // Browser storage can be unavailable, full, or blocked by privacy settings.
+    return false;
   }
 }
 

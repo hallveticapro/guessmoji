@@ -117,7 +117,10 @@ describe("GameBoard", () => {
       sourcePuzzles.length / 2,
     );
 
-    expect(container.textContent).toContain("Category complete");
+    expect(container.textContent).toContain("Pixar");
+    expect(container.textContent).toContain("You finished round 1 of 2");
+    expect(container.textContent).toContain("10 fresh clues left.");
+    expect(container.textContent).not.toContain("Category complete");
     expect(document.activeElement).toBe(container.querySelector("h1"));
 
     await act(async () => {
@@ -131,9 +134,71 @@ describe("GameBoard", () => {
     expect(secondRoundIds.filter((id) => firstRoundIds.includes(id))).toEqual(
       [],
     );
+    expect(container.textContent).toContain("Category complete");
+    expect(container.textContent).toContain("All 20 clues drawn.");
+    expect(container.textContent).not.toContain("fresh clues left");
 
     await unmountGameBoard(root, container);
   });
+
+  it("does not invent a round number for a partially restored category", async () => {
+    window.localStorage.setItem(
+      ROUND_HISTORY_STORAGE_KEY,
+      JSON.stringify({
+        version: 1,
+        categories: { pixar: sourcePuzzles.slice(0, 9).map((item) => item.id) },
+      }),
+    );
+    const { container, root } = renderGameBoard(categories[0], sourcePuzzles);
+    try {
+      await flushEffects();
+      await revealRound(container, 10);
+      expect(container.querySelector("h1")?.textContent).toBe(
+        "You finished a round",
+      );
+      expect(container.textContent).toContain("1 fresh clue left.");
+      expect(container.textContent).not.toContain("Category complete");
+    } finally {
+      await unmountGameBoard(root, container);
+    }
+  });
+
+  it.each(["quota", "blocked", "future"])(
+    "remembers this session’s fresh clues when browser history is unavailable (%s)",
+    async (cause) => {
+      const future = JSON.stringify({
+        version: 2,
+        categories: { pixar: ["future"] },
+      });
+      if (cause === "future")
+        window.localStorage.setItem(ROUND_HISTORY_STORAGE_KEY, future);
+      if (cause === "blocked")
+        vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
+          throw new Error("Access denied");
+        });
+      if (cause === "quota")
+        vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+          throw new Error("Full");
+        });
+      const { container, root } = renderGameBoard(categories[0], sourcePuzzles);
+      try {
+        await flushEffects();
+        const first = await revealRound(container, 10);
+        await act(async () => clickButton(container, "Play Again"));
+        const second = await revealRound(container, 10);
+        expect(new Set([...first, ...second]).size).toBe(20);
+        expect(container.textContent).toContain("All 20 clues drawn.");
+        await act(async () => clickButton(container, "Play Again"));
+        expect(container.textContent).toContain("1 / 10");
+        if (cause === "future")
+          expect(window.localStorage.getItem(ROUND_HISTORY_STORAGE_KEY)).toBe(
+            future,
+          );
+      } finally {
+        await unmountGameBoard(root, container);
+      }
+    },
+  );
 
   it("does not consume a source round when the timer changes", async () => {
     const { container, root } = renderGameBoard(categories[0], sourcePuzzles);
@@ -316,6 +381,10 @@ describe("GameBoard", () => {
 
     expect(container.textContent).toContain("1 / 10");
     expect(window.localStorage.getItem(ROUND_HISTORY_STORAGE_KEY)).toBeNull();
+    await revealRound(container, 10);
+    expect(container.textContent).toContain("Round complete");
+    expect(container.textContent).not.toContain("Category complete");
+    expect(container.textContent).not.toContain("fresh clues left");
 
     await unmountGameBoard(root, container);
   });

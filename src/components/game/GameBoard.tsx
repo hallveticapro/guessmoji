@@ -45,6 +45,11 @@ type GameBoardProps = {
 };
 
 type Face = "clue" | "hint" | "answer" | "complete";
+type Round = {
+  puzzles: Puzzle[];
+  remaining?: number;
+  unsavedHistory?: string[];
+};
 
 function browserStorage() {
   try {
@@ -97,7 +102,8 @@ export function GameBoard({
   minEmojiFontSize,
   useRoundHistory = true,
 }: GameBoardProps) {
-  const [puzzles, setPuzzles] = useState<Puzzle[]>([]);
+  const [round, setRound] = useState<Round>({ puzzles: [] });
+  const { puzzles, remaining } = round;
   const [currentIndex, setCurrentIndex] = useState(0);
   const [face, setFace] = useState<Face>("clue");
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -117,26 +123,38 @@ export function GameBoard({
 
   useLastCategoryPersistence(category, rememberCategory);
 
-  const deal = useCallback(() => {
-    if (useRoundHistory && category.id !== "random-mix") {
-      const storage = browserStorage();
-      const seen = readCategoryRoundHistory(storage, category.id);
-      const selection = selectCategoryRound(
-        initialPuzzles,
-        seen,
-        sessionPuzzleCount ?? SOURCE_CATEGORY_ROUND_COUNT,
-      );
-      writeCategoryRoundHistory(storage, category.id, selection.seenIds);
-      return selection.puzzles;
-    }
-    return samplePuzzles(initialPuzzles, sessionPuzzleCount);
-  }, [category.id, initialPuzzles, sessionPuzzleCount, useRoundHistory]);
+  const deal = useCallback(
+    (unsavedHistory?: string[]): Round => {
+      if (useRoundHistory && category.id !== "random-mix") {
+        const storage = browserStorage();
+        const seen =
+          unsavedHistory ?? readCategoryRoundHistory(storage, category.id);
+        const selection = selectCategoryRound(
+          initialPuzzles,
+          seen,
+          sessionPuzzleCount ?? SOURCE_CATEGORY_ROUND_COUNT,
+        );
+        const saved = writeCategoryRoundHistory(
+          storage,
+          category.id,
+          selection.seenIds,
+        );
+        return {
+          puzzles: selection.puzzles,
+          remaining: initialPuzzles.length - selection.seenIds.length,
+          unsavedHistory: saved ? undefined : selection.seenIds,
+        };
+      }
+      return { puzzles: samplePuzzles(initialPuzzles, sessionPuzzleCount) };
+    },
+    [category.id, initialPuzzles, sessionPuzzleCount, useRoundHistory],
+  );
 
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
       if (cancelled) return;
-      setPuzzles(deal());
+      setRound(deal());
       setCurrentIndex(0);
       setFace("clue");
       setSettingsOpen(false);
@@ -175,7 +193,7 @@ export function GameBoard({
   }
 
   function shuffle() {
-    setPuzzles(getRandomizedPuzzles(puzzles));
+    setRound({ ...round, puzzles: getRandomizedPuzzles(puzzles) });
     goTo(0, "shuffle");
   }
 
@@ -246,6 +264,18 @@ export function GameBoard({
   }
 
   if (complete) {
+    const hasMore = remaining !== undefined && remaining > 0;
+    const total = initialPuzzles.length;
+    const count = puzzles.length;
+    const roundNumber =
+      hasMore && total % count === 0 && remaining % count === 0
+        ? `round ${(total - remaining) / count} of ${total / count}`
+        : "a round";
+    const label = !useRoundHistory
+      ? "Pack complete"
+      : remaining === 0
+        ? "Category complete"
+        : "Round complete";
     return (
       <section data-game="" className={styles.end}>
         <div className={styles.celebration}>
@@ -258,20 +288,24 @@ export function GameBoard({
             height={500}
             loading="eager"
           />
-          <p className={styles.kicker}>Category complete</p>
+          <p className={styles.kicker}>{hasMore ? category.name : label}</p>
           <h1 tabIndex={-1} ref={focusOnCompletion}>
-            You finished <EmojiText text={category.name} />
+            You finished{" "}
+            {hasMore ? roundNumber : <EmojiText text={category.name} />}
           </h1>
           <p>
-            {puzzles.length} Guessmoji {puzzles.length === 1 ? "card" : "cards"}{" "}
-            played.
+            {hasMore
+              ? `${count} ${count === 1 ? "card" : "cards"} played. ${remaining} fresh ${remaining === 1 ? "clue" : "clues"} left.`
+              : remaining === 0 && total > count
+                ? `All ${total} clues drawn. Play again for a fresh shuffle.`
+                : `${count} Guessmoji ${count === 1 ? "card" : "cards"} played.`}
           </p>
           <div className={styles.endButtons}>
             <button
               type="button"
               className="button button-yellow"
               onClick={() => {
-                setPuzzles(deal());
+                setRound(deal(round.unsavedHistory));
                 goTo(0);
               }}
             >
