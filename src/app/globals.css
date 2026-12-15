@@ -104,6 +104,12 @@ main:focus { outline: none !important; }
   .brand svg { width:32px; }
   .site-nav a { padding:7px 5px; font-size:.8rem; }
 }
+@media (forced-colors: active) {
+  button[aria-pressed="true"], .site-nav a[aria-current="page"] {
+    text-decoration: underline 2px;
+    text-underline-offset: .18em;
+  }
+}
 @media (prefers-reduced-motion:reduce) {
   *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; }
 }

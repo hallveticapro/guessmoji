@@ -126,3 +126,5 @@
 2026-12-14 20:39: Update the host and contributor guides with sound, timer, backups, conflict recovery, Playwright checks, licenses and deployment by image digest.
 2026-12-14 20:55: Place Studio focus and emoji carets before the next frame to keep a newer field choice or selection intact.
 2026-12-14 21:02: Keep the Studio regression checks free of asynchronous React update warnings in the full suite.
+2026-12-14 21:16: Deployed the reviewed game upgrade at 27b9b4f. Verified the running image, public round, phone layout and recovery of earlier packs.
+2026-12-14 21:43: Keep switch thumbs, progress and selected controls visible when the browser forces system colors. Add a regression that checks both switch positions.
