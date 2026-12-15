@@ -370,3 +370,31 @@ test("an incoming save between selection and typing preserves both names", async
     ),
   ).toBe("Orion");
 });
+
+test("a full clue can replace a selection and remove a whole joined emoji", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await createPack(page);
+  await button(page, "Add card").click();
+  const clue = page.getByPlaceholder("Paste or choose emoji");
+  const tail = "👩🏽‍🚀";
+  await clue.fill("🌙🌜🌛🌝🌚💫🌌 " + tail);
+  await page.getByText("Choose emoji", { exact: true }).click();
+  const rocket = button(page, "Add rocket emoji");
+  await expect(rocket).toBeDisabled();
+  await clue.focus();
+  await clue.press("Home");
+  await clue.press("Shift+ArrowRight");
+  await expect(rocket).toBeEnabled();
+  await rocket.click();
+  await expect(clue).toHaveValue("🚀🌜🌛🌝🌚💫🌌 " + tail);
+  await expect(rocket).toBeDisabled();
+  await button(page, "Remove last").click();
+  await expect(clue).toHaveValue("🚀🌜🌛🌝🌚💫🌌");
+  await button(page, "Add star emoji").click();
+  await expect(clue).toHaveValue("🚀🌜🌛🌝🌚💫🌌⭐");
+  await expect(saved(page)).toBeVisible();
+  await page.reload();
+  await expect(clue).toHaveValue("🚀🌜🌛🌝🌚💫🌌⭐");
+});

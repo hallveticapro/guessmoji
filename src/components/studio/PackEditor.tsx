@@ -6,12 +6,11 @@ import {
   createEmptyCard,
   getCardProblems,
   MAX_CARDS,
-  MAX_CLUE_EMOJI,
   PACK_LIMITS,
 } from "@/lib/custom-packs";
 import { Icon } from "@/components/ui/Icon";
-import { Emoji, EmojiText } from "@/components/ui/Emoji";
-import { clueGlyphs } from "@/lib/emoji";
+import { EmojiText } from "@/components/ui/Emoji";
+import { ClueField } from "./ClueField";
 import type { CustomCard, CustomPack } from "@/types/custom-pack";
 import { PackPreview } from "./PackPreview";
 import { downloadPack } from "./backup";
@@ -21,49 +20,6 @@ import {
   primaryButtonClass,
   panelClass,
 } from "./styles";
-
-const emojiChoices = [
-  ["😀", "Grinning face"],
-  ["😴", "Sleeping face"],
-  ["🤔", "Thinking face"],
-  ["👑", "Crown"],
-  ["🦁", "Lion"],
-  ["🐱", "Cat"],
-  ["🐶", "Dog"],
-  ["🐼", "Panda"],
-  ["🐉", "Dragon"],
-  ["🦋", "Butterfly"],
-  ["🐟", "Fish"],
-  ["🦖", "Dinosaur"],
-  ["🌞", "Sun"],
-  ["🌙", "Moon"],
-  ["⭐", "Star"],
-  ["🌈", "Rainbow"],
-  ["🔥", "Fire"],
-  ["❄️", "Snowflake"],
-  ["🌊", "Wave"],
-  ["🌳", "Tree"],
-  ["🏠", "House"],
-  ["🏰", "Castle"],
-  ["🚀", "Rocket"],
-  ["🚗", "Car"],
-  ["✈️", "Airplane"],
-  ["🚢", "Ship"],
-  ["📚", "Books"],
-  ["🔎", "Magnifying glass"],
-  ["⚽", "Soccer ball"],
-  ["🏆", "Trophy"],
-  ["🎸", "Guitar"],
-  ["🎵", "Music note"],
-  ["🎈", "Balloon"],
-  ["🎁", "Gift"],
-  ["🍎", "Apple"],
-  ["🍕", "Pizza"],
-  ["🍰", "Cake"],
-  ["🍯", "Honey"],
-  ["💡", "Light bulb"],
-  ["🧩", "Puzzle piece"],
-] as const;
 
 export function PackEditor({
   pack,
@@ -81,7 +37,6 @@ export function PackEditor({
   const [exportError, setExportError] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
   const answerRef = useRef<HTMLInputElement>(null);
-  const emojiRef = useRef<HTMLInputElement>(null);
   const card =
     pack.cards.find((item) => item.id === selectedCardId) ?? pack.cards[0];
   const cardIndex = card
@@ -104,8 +59,6 @@ export function PackEditor({
         .toLocaleLowerCase()
         .includes(cardSearch.trim().toLocaleLowerCase()),
     );
-  const symbols = card ? clueGlyphs(card.emojis) : [];
-  const clueCount = symbols.length;
   const errors = (card && cardProblems.get(card.id)) || [];
   const invalidClue = errors.some(({ field }) => field === "emojis");
   const updateCard = (changes: Partial<CustomCard>) => {
@@ -140,20 +93,6 @@ export function PackEditor({
     setNotice("Card duplicated. Edit its answer and clue to make it your own.");
     requestAnimationFrame(() => answerRef.current?.focus());
   };
-  const insertEmoji = (value: string) => {
-    if (!card || clueCount >= MAX_CLUE_EMOJI) return;
-    const input = emojiRef.current;
-    const start = input?.selectionStart ?? card.emojis.length;
-    const end = input?.selectionEnd ?? start;
-    const emojis = card.emojis.slice(0, start) + value + card.emojis.slice(end);
-    if (emojis.length > PACK_LIMITS.emojis) return;
-    updateCard({ emojis });
-    requestAnimationFrame(() => {
-      input?.focus();
-      input?.setSelectionRange(start + value.length, start + value.length);
-    });
-  };
-
   return (
     <div data-pack-editor="" className="min-w-0 space-y-6">
       <section aria-labelledby="pack-title" className={panelClass}>
@@ -496,69 +435,12 @@ export function PackEditor({
                       }
                     />
                   </label>
-                  <label className="block text-sm font-extrabold">
-                    Emoji clue <span className="font-normal">(required)</span>
-                    <span className="emoji-entry">
-                      <input
-                        ref={emojiRef}
-                        className={`${fieldClass} text-2xl`}
-                        value={card.emojis}
-                        maxLength={PACK_LIMITS.emojis}
-                        onChange={(event) =>
-                          updateCard({ emojis: event.target.value })
-                        }
-                        placeholder="Paste or choose emoji"
-                        aria-describedby={
-                          invalidClue ? "clue-help emojis-error" : "clue-help"
-                        }
-                        aria-invalid={invalidClue}
-                      />
-                      {!invalidClue && (
-                        <span aria-hidden="true">
-                          <EmojiText text={symbols.join("")} />
-                        </span>
-                      )}
-                    </span>
-                    <span
-                      id="clue-help"
-                      className="mt-2 flex flex-wrap justify-between gap-2 font-normal leading-5 text-[#445d70]"
-                    >
-                      <span>
-                        Use 1–{MAX_CLUE_EMOJI} emoji to hint at the answer.
-                      </span>
-                      <span
-                        className={`font-bold ${clueCount > MAX_CLUE_EMOJI ? "text-red-800" : ""}`}
-                      >
-                        {clueCount} / {MAX_CLUE_EMOJI}
-                      </span>
-                    </span>
-                  </label>
-                  <details className="rounded-xl border border-[#c9ded7] bg-[#f6fbf7]">
-                    <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-2 px-3 text-sm font-bold text-[#005c58]">
-                      Choose emoji
-                      <Icon name="chevron-down" size={17} />
-                    </summary>
-                    <div className="grid grid-cols-[repeat(auto-fill,minmax(2.6rem,1fr))] gap-1 border-t border-[#dce9e1] p-2">
-                      {emojiChoices.map(([value, label]) => (
-                        <button
-                          key={value}
-                          type="button"
-                          className="grid min-h-11 place-items-center rounded-lg text-2xl hover:bg-[#def7ee] focus-visible:outline-2 focus-visible:outline-[#007570] disabled:opacity-40"
-                          aria-label={`Add ${label.toLowerCase()} emoji`}
-                          title={label}
-                          disabled={clueCount >= MAX_CLUE_EMOJI}
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => insertEmoji(value)}
-                        >
-                          <Emoji value={value} />
-                        </button>
-                      ))}
-                    </div>
-                    <p className="px-3 pb-3 text-xs leading-5 text-[#445d70]">
-                      For more, open your device’s emoji keyboard or paste emoji
-                      into the clue.
-                    </p>
-                  </details>
+                  <ClueField
+                    key={card.id}
+                    value={card.emojis}
+                    invalid={invalidClue}
+                    onChange={(emojis) => updateCard({ emojis })}
+                  />
                   {errors.map(({ field, message }) => (
                     <p
                       key={field}

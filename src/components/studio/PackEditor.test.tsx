@@ -48,10 +48,18 @@ function render(element: React.ReactNode) {
 function button(text: string) {
   const match = [...container.querySelectorAll("button")].find(
     (item) =>
-      item.textContent === text || item.getAttribute("aria-label") === text,
+      item.textContent?.trim() === text ||
+      item.getAttribute("aria-label") === text,
   );
   if (!match) throw new Error(`Button ${text} not found`);
   return match;
+}
+function openTray() {
+  const tray = container.querySelector("details")!;
+  act(() => {
+    tray.open = true;
+    tray.dispatchEvent(new Event("toggle"));
+  });
 }
 function change(input: HTMLInputElement, value: string) {
   const setter = Object.getOwnPropertyDescriptor(
@@ -131,6 +139,7 @@ describe("custom pack editing", () => {
     const input = container.querySelector<HTMLInputElement>(
       'input[aria-describedby~="clue-help"]',
     )!;
+    openTray();
     input.setSelectionRange(0, 0);
     act(() => button("Add rocket emoji").click());
     expect(onEdit.mock.calls.at(-1)?.[0]).toEqual({
@@ -140,12 +149,33 @@ describe("custom pack editing", () => {
     expect(input.value).toBe("🚀🌤️🧩");
   });
 
+  it("loads the tray on demand and removes complete graphemes, including trailing spaces", () => {
+    const initialPack = {
+      ...pack,
+      cards: [{ ...pack.cards[0], emojis: "🏄🏾‍♀️ 3️⃣ 🇳🇿 🏳️‍🌈  " }],
+    };
+    render(<Editor initialPack={initialPack} />);
+    expect(
+      container.querySelector('[aria-label="Add rocket emoji"]'),
+    ).toBeNull();
+    openTray();
+    const field = container.querySelector<HTMLInputElement>(
+      '[aria-describedby~="clue-help"]',
+    )!;
+    for (const text of ["🏄🏾‍♀️ 3️⃣ 🇳🇿", "🏄🏾‍♀️ 3️⃣", "🏄🏾‍♀️", ""]) {
+      act(() => button("Remove last").click());
+      expect(field.value).toBe(text);
+    }
+    expect(button("Remove last").disabled).toBe(true);
+  });
+
   it("limits tray additions while explaining an overlong manually entered clue", () => {
     const initialPack = {
       ...pack,
       cards: [{ ...pack.cards[0], emojis: "🌙".repeat(8) }],
     };
     render(<Editor initialPack={initialPack} />);
+    openTray();
     expect(button("Add rocket emoji").disabled).toBe(true);
     const input = container.querySelector<HTMLInputElement>(
       'input[aria-describedby~="clue-help"]',
