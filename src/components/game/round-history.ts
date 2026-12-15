@@ -1,5 +1,5 @@
 import type { Puzzle } from "@/types/puzzle";
-import { getRandomizedPuzzles } from "@/lib/shuffle";
+import { samplePuzzles } from "@/lib/shuffle";
 
 export const SOURCE_CATEGORY_ROUND_COUNT = 10;
 
@@ -48,19 +48,20 @@ export function selectCategoryRound(
   const seenIdSet = new Set(normalizedSeenIds);
   const didResetCycle = normalizedSeenIds.length === uniquePool.length;
   const cycleSeenIds = didResetCycle ? [] : normalizedSeenIds;
-  const unseenPuzzles = getRandomizedPuzzles(
+  const selectedPuzzles = samplePuzzles(
     uniquePool.filter((puzzle) => didResetCycle || !seenIdSet.has(puzzle.id)),
+    safeCount,
     random,
   );
-  const selectedPuzzles = unseenPuzzles.slice(0, safeCount);
   const selectedIds = selectedPuzzles.map((puzzle) => puzzle.id);
 
   if (selectedPuzzles.length < safeCount) {
     const selectedIdSet = new Set(selectedIds);
-    const nextCyclePuzzles = getRandomizedPuzzles(
+    const nextCyclePuzzles = samplePuzzles(
       uniquePool.filter((puzzle) => !selectedIdSet.has(puzzle.id)),
+      safeCount - selectedPuzzles.length,
       random,
-    ).slice(0, safeCount - selectedPuzzles.length);
+    );
 
     return {
       puzzles: [...selectedPuzzles, ...nextCyclePuzzles],

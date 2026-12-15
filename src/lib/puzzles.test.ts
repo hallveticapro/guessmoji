@@ -251,6 +251,15 @@ describe("puzzle utilities", () => {
     );
   });
 
+  it.each([-Infinity, -1, 0, 0.5, NaN])("returns an empty Random Mix for count %s", (count) => {
+    expect(getRandomMix(count)).toEqual([]);
+  });
+
+  it("keeps unbounded Random Mix requests capped and truncates fractional counts", () => {
+    expect(getRandomMix(Infinity)).toHaveLength(getRandomMixPuzzlePool().length);
+    expect(getRandomMix(3.9)).toHaveLength(3);
+  });
+
   it("shuffles without losing or adding puzzles", () => {
     const sample = getPuzzlesByCategoryId("disney-movies");
     const shuffled = getRandomizedPuzzles(sample);

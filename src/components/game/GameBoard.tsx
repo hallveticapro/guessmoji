@@ -11,7 +11,7 @@ import {
 } from "react";
 import { EmojiText } from "@/components/ui/Emoji";
 import { Icon } from "@/components/ui/Icon";
-import { getRandomizedPuzzles } from "@/lib/shuffle";
+import { getRandomizedPuzzles, samplePuzzles } from "@/lib/shuffle";
 import type { Category, Puzzle } from "@/types/puzzle";
 import { AnswerReveal } from "./AnswerReveal";
 import { DEFAULT_AUDIO_SETTINGS, useGameAudio } from "./audio";
@@ -131,7 +131,7 @@ export function GameBoard({
       writeCategoryRoundHistory(storage, category.id, selection.seenIds);
       return selection.puzzles;
     }
-    return getRandomizedPuzzles(initialPuzzles).slice(0, sessionPuzzleCount);
+    return samplePuzzles(initialPuzzles, sessionPuzzleCount);
   }, [category.id, initialPuzzles, sessionPuzzleCount, useRoundHistory]);
 
   useEffect(() => {

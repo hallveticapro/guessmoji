@@ -1,7 +1,7 @@
 import { categories } from "@/data/categories";
 import { puzzles } from "@/data/puzzles";
 import { normalizeAnswerForAudit } from "@/lib/clue-audit";
-import { getRandomizedPuzzles } from "@/lib/shuffle";
+import { samplePuzzles } from "@/lib/shuffle";
 import type { Category, Puzzle } from "@/types/puzzle";
 
 export { getRandomizedPuzzles } from "@/lib/shuffle";
@@ -34,10 +34,9 @@ export function getRandomMixPuzzlePool(
 }
 
 export function getRandomMix(count = RANDOM_MIX_SESSION_COUNT): Puzzle[] {
-  const safeCount = Math.max(0, count);
   const uniquePuzzlePool = getRandomMixPuzzlePool();
 
-  return getRandomizedPuzzles(uniquePuzzlePool).slice(0, safeCount);
+  return samplePuzzles(uniquePuzzlePool, count);
 }
 
 function uniquePuzzlesByNormalizedAnswer(
